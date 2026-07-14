@@ -4,6 +4,40 @@
 
 ---
 
+## 2026-07-14 · M3 完成
+
+**做了什么**
+- Elm 式数据流落地：`SNAPSHOT`（static RwLock）为 UI 唯一数据源；
+  App::handle_startup 里建 tokio Runtime + spawn 后台加载；
+  完成后 `Cx::post_action(DataAction::SnapshotReady)` 通知 UI 线程刷新。
+  这是 aichat 官方示例的同款模式（CHAT_DATA + post_action）。
+- 四个 PortalList 自定义 Widget（TradesList/SignalsList/PositionsList/WatchList），
+  `#(XxxList::register_widget(vm))` 注册进 script_mod，draw_walk 里读快照填充行。
+- K 线：直接用 makepad 内置 CandlestickChart（chart.rs），set_data(Vec<Candle>)，
+  A 股配色 live 属性覆盖。自选页点击行 → tokio 加载 kline → post_action 刷新。
+- 验收测试跑真实库：2026-05-20 60 信号、3 持仓、K 线 120 根全部读出。
+
+**坑**
+- **Makepad 2.0 移除了 apply_over**（1.x 的 API）。运行期动态改样式的正路：
+  `label.borrow_mut()` → 直接赋值 `inner.draw_text.color = vec4f(...)` → redraw。
+- `View.draw_bg` 类型是 DrawQuad，**没有 color 字段**（SolidView/RoundedView
+  的 DSL color 属性走 shader instance，不是 Rust 字段）。想动态改背景色，
+  要么用 DrawColor 的 widget，要么换思路（本次给徽章文字上色替代底色）。
+- Label 默认字色接近白色，深色背景没问题；但浅色背景必须显式设 color。
+- 内置主题已含中文字体（LXGWWenKai），无需自带 ttf。
+- macOS screencapture 在无录屏权限时静默失败，GUI 视觉验收只能人工。
+
+**下次从哪继续（M4：评分与信号引擎）**
+1. 移植 service.ts 里的评分部分：computeTechnicalScore / computeQuantScore /
+   融合权重 / Conviction Filter / 信号动作判定。行数多但都是纯函数，
+   放 hws-core（无 IO），适合逐函数对照移植 + 单测。
+2. 行为基准：原仓库 backend/tests/stockAnalysisScoringUpgrade.test.ts、
+   stockAnalysisService.test.ts 里的评分断言，可以把测试用例的输入输出
+   抄成 Rust 测试夹具。
+3. 市场状态计算（marketState/regime 判定）也在这一批：输入是指数历史 +
+   行情宽度，输出 MarketState + MarketRegime。
+4. UI 侧不动；M4 纯 hws-core，产出用 CLI 验证（hws analyze --dry-run 之类）。
+
 ## 2026-07-14 · M2 完成
 
 **做了什么**

@@ -2,6 +2,7 @@ pub use makepad_widgets;
 
 mod app;
 mod cli;
+mod state;
 
 fn main() {
     // CLI 模式：`hws import …` / `hws fetch …`，不启动 GUI

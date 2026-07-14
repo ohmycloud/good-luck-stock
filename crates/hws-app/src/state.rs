@@ -48,6 +48,8 @@ pub struct Snapshot {
     pub quote_fetched_at: String,
     /// 当前选中股票的 K 线（code, 日K 列表）
     pub kline: Option<(String, Vec<KlinePoint>)>,
+    /// 最新未确认通知（周报/月报）
+    pub latest_notice: Option<String>,
 }
 
 /// UI 全局快照存储。写者：后台 loader；读者：draw_walk。
@@ -71,6 +73,7 @@ pub static SNAPSHOT: std::sync::RwLock<Snapshot> = std::sync::RwLock::new(Snapsh
     watch_rows: Vec::new(),
     quote_fetched_at: String::new(),
     kline: None,
+    latest_notice: None,
 });
 
 /// 后台线程 → UI 线程的通知动作。
@@ -233,6 +236,15 @@ pub async fn load_snapshot(repo: &Repo) -> anyhow::Result<Snapshot> {
         cumulative_pnl: closed.iter().filter_map(|t| t.pnl_percent).sum(),
     };
 
+    // 最新未确认通知
+    let notifications: Vec<(String, AutoReportNotification)> =
+        repo.list_docs(DocKind::Notification).await.unwrap_or_default();
+    let latest_notice = notifications
+        .iter()
+        .filter(|(_, n)| !n.acknowledged)
+        .max_by(|a, b| a.1.generated_at.cmp(&b.1.generated_at))
+        .map(|(_, n)| format!("📋 {}：{}", n.title, n.summary));
+
     Ok(Snapshot {
         loaded: true,
         load_error: None,
@@ -244,6 +256,7 @@ pub async fn load_snapshot(repo: &Repo) -> anyhow::Result<Snapshot> {
         watch_rows,
         quote_fetched_at,
         kline: None,
+        latest_notice,
     })
 }
 

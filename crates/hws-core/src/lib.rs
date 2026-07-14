@@ -9,6 +9,7 @@ pub mod calendar;
 pub mod fusion;
 pub mod indicators;
 pub mod market;
+pub mod memory;
 pub mod scoring;
 pub mod trading;
 pub mod types;

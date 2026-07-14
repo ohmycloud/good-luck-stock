@@ -399,3 +399,70 @@ async fn dismiss_action_flow() {
     let p = ctx.repo.all_positions().await.unwrap().remove(0);
     assert_eq!(p.action, PositionAction::Hold);
 }
+
+#[tokio::test]
+async fn post_market_full_chain() {
+    let (ctx, source) = setup().await;
+    // 盘前 → 开仓 → 拉高价格 → 盘后
+    let summary = run_daily_analysis(&ctx, &DailyRunOptions::default()).await.unwrap();
+    let signals = ctx.repo.signals_by_date(&summary.trade_date).await.unwrap();
+    let request = TradeRequest {
+        quantity: Some(100.0),
+        weight: Some(0.2),
+        ..Default::default()
+    };
+    let position =
+        ctx.confirm_signal(&signals[0].id, &request, false, true).await.unwrap().unwrap();
+    source.set_price(&position.code, position.cost_price * 1.05);
+
+    let result = hws_engine::postmarket::run_post_market(
+        &ctx,
+        Some(summary.trade_date.clone()),
+        true, // 强制生成周报月报
+    )
+    .await
+    .unwrap();
+
+    // 信号 realtime 已结算（收盘价定格）
+    let refreshed = ctx.repo.signals_by_date(&summary.trade_date).await.unwrap();
+    assert!(refreshed.iter().all(|s| s.realtime.is_some()), "盘后应回填 realtime");
+
+    // 权益快照已写入
+    let equity = ctx.repo.all_daily_equity().await.unwrap();
+    assert_eq!(equity.len(), 1);
+    assert_eq!(equity[0].position_count, 1);
+    assert!(equity[0].exposure > 0.19 && equity[0].exposure < 0.21);
+
+    // 周报月报通知已生成
+    assert!(result.weekly_report && result.monthly_report);
+    let notifications: Vec<(String, AutoReportNotification)> =
+        ctx.repo.list_docs(hws_store::documents::DocKind::Notification).await.unwrap();
+    assert_eq!(notifications.len(), 2);
+
+    // 汇总与面板已落库
+    let weekly: Option<Vec<WeeklySummary>> = ctx
+        .repo
+        .get_doc(hws_store::documents::DocKind::WeeklySummary, SINGLETON)
+        .await
+        .unwrap();
+    assert!(weekly.is_some_and(|w| !w.is_empty()));
+    let dashboard: Option<PerformanceDashboard> = ctx
+        .repo
+        .get_doc(hws_store::documents::DocKind::PerformanceDashboard, SINGLETON)
+        .await
+        .unwrap();
+    assert!(dashboard.is_some());
+
+    // 记忆条目：规则 fallback 专家的投票为空数组（votes=[]），
+    // 结算数为 0 是 mock 环境的正常结果——LLM 投票才有 votes
+    assert_eq!(result.settled_entries, 0);
+
+    // 运行状态 post_market_at 已标记
+    let runtime: RuntimeStatus = ctx
+        .repo
+        .get_doc(hws_store::documents::DocKind::RuntimeStatus, SINGLETON)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(runtime.post_market_at.is_some());
+}

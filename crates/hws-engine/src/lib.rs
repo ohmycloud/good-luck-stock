@@ -7,6 +7,7 @@
 pub mod data;
 pub mod llm;
 pub mod pipeline;
+pub mod postmarket;
 pub mod python;
 pub mod trading;
 

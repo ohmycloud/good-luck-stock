@@ -148,6 +148,12 @@ script_mod! {
                                     draw_text.text_style.font_size: 11
                                 }
 
+                                notice_label := Label{
+                                    text: ""
+                                    draw_text.color: #d0a54a
+                                    draw_text.text_style.font_size: 10
+                                }
+
                                 Label{
                                     text: "最近交易"
                                     draw_text.color: #ccccee
@@ -368,7 +374,7 @@ script_mod! {
                                         draw_text.color: #ccccee
                                         draw_text.text_style: theme.font_bold{font_size: 13}
                                     }
-                                    kline_chart := CandlestickChart{
+                                    kline_chart := #(crate::kline::KlineChart::register_widget(vm)){
                                         width: Fill
                                         height: Fill
                                         // A 股配色：涨红跌绿（覆盖默认的美股方向配色）
@@ -929,6 +935,16 @@ impl App {
         ] {
             self.ui.view(cx, id).set_visible(cx, t == tab);
         }
+        // 选中态高亮：当前 Tab 文字加 ● 前缀（Button.draw_text 私有，无法改色）
+        for (t, id, name) in [
+            (Tab::Dashboard, ids!(tab_dashboard), "总览"),
+            (Tab::Signals, ids!(tab_signals), "信号"),
+            (Tab::Positions, ids!(tab_positions), "持仓"),
+            (Tab::Watchlist, ids!(tab_watchlist), "自选"),
+        ] {
+            let button = self.ui.button(cx, id);
+            button.set_text(cx, &if t == tab { format!("● {name}") } else { name.to_string() });
+        }
         self.ui.redraw(cx);
     }
 
@@ -1070,6 +1086,9 @@ impl App {
             cx,
             &format!("v{} · 数据已加载", hws_core::APP_VERSION),
         );
+        self.ui
+            .label(cx, ids!(notice_label))
+            .set_text(cx, snap.latest_notice.as_deref().unwrap_or(""));
     }
 
     fn load_kline_for(&mut self, code: String, name: String) {
@@ -1179,24 +1198,12 @@ impl MatchEvent for App {
                             self.ui
                                 .label(cx, ids!(kline_title))
                                 .set_text(cx, &format!("{title} · 日K {} 根", points.len()));
-                            let candles: Vec<Candle> = points
-                                .iter()
-                                .enumerate()
-                                .map(|(i, k)| Candle {
-                                    time: i as f64,
-                                    open: k.open,
-                                    high: k.high,
-                                    low: k.low,
-                                    close: k.close,
-                                    volume: k.volume,
-                                })
-                                .collect();
                             if let Some(mut chart) = self
                                 .ui
                                 .widget(cx, ids!(kline_chart))
-                                .borrow_mut::<CandlestickChart>()
+                                .borrow_mut::<crate::kline::KlineChart>()
                             {
-                                chart.set_data(candles);
+                                chart.set_points(points);
                             }
                         }
                         cx.redraw_all();

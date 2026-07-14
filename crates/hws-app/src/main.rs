@@ -2,6 +2,7 @@ pub use makepad_widgets;
 
 mod app;
 mod cli;
+mod kline;
 mod state;
 
 fn main() {
@@ -17,6 +18,12 @@ fn main() {
         Some("daily") => {
             if let Err(e) = cli::run_daily(&args[2..]) {
                 eprintln!("盘前分析失败: {e:#}");
+                std::process::exit(1);
+            }
+        }
+        Some("postmarket") => {
+            if let Err(e) = cli::run_postmarket(&args[2..]) {
+                eprintln!("盘后分析失败: {e:#}");
                 std::process::exit(1);
             }
         }

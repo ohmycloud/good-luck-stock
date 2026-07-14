@@ -308,6 +308,7 @@ pub fn spawn_scheduler(ctx: Arc<TradingContext>) -> tokio::task::JoinHandle<()> 
     tokio::spawn(async move {
         let mut last_daily_run: Option<String> = None;
         let mut last_auto_exec: Option<String> = None;
+        let mut last_post_market: Option<String> = None;
         let mut last_intraday_poll = std::time::Instant::now() - std::time::Duration::from_secs(120);
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(30)).await;
@@ -347,6 +348,17 @@ pub fn spawn_scheduler(ctx: Arc<TradingContext>) -> tokio::task::JoinHandle<()> 
                 last_intraday_poll = std::time::Instant::now();
                 if let Err(e) = ctx.poll_intraday_once().await {
                     tracing::error!("[调度] 盘中轮询失败: {e:#}");
+                }
+            }
+
+            // 16:00 盘后分析（当天只跑一次）
+            if hhmm >= 1600 && hhmm < 1800 && last_post_market.as_deref() != Some(&today_str) {
+                last_post_market = Some(today_str.clone());
+                tracing::info!("[调度] 16:00 盘后分析启动");
+                if let Err(e) =
+                    crate::postmarket::run_post_market(&ctx, Some(today_str.clone()), false).await
+                {
+                    tracing::error!("[调度] 盘后分析失败: {e:#}");
                 }
             }
         }

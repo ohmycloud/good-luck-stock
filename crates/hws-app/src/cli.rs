@@ -477,6 +477,34 @@ pub fn run_compare(args: &[String]) -> anyhow::Result<()> {
     })
 }
 
+
+/// `hws postmarket [--force-reports] [--db=路径]`
+///
+/// M7 验收：盘后分析全链（收盘结算/持仓重评/记忆/权益/周报月报）。
+pub fn run_postmarket(args: &[String]) -> anyhow::Result<()> {
+    let db_path = db_path_from(
+        args.iter().find_map(|a| a.strip_prefix("--db=")).map(String::from).as_ref(),
+    );
+    let force_reports = args.iter().any(|a| a == "--force-reports");
+    let rt = tokio::runtime::Runtime::new()?;
+    rt.block_on(async {
+        let repo = std::sync::Arc::new(open_repo(&db_path).await?);
+        let source = std::sync::Arc::new(hws_engine::data::akshare::AkshareSubprocess);
+        let ctx = hws_engine::trading::TradingContext::new(repo.clone(), source);
+        let summary = hws_engine::postmarket::run_post_market(&ctx, None, force_reports).await?;
+        println!(
+            "盘后分析完成: {} 结算记忆={} 压缩专家={} 持仓刷新={} 周报={} 月报={}",
+            summary.trade_date,
+            summary.settled_entries,
+            summary.compressed_experts,
+            summary.positions_refreshed,
+            summary.weekly_report,
+            summary.monthly_report,
+        );
+        anyhow::Ok(())
+    })
+}
+
 const FETCH_USAGE: &str = "用法: hws fetch <probe|pool|quotes|kline|index|calendar> [参数…] [--db=路径]";
 
 fn db_path_from(arg: Option<&String>) -> PathBuf {

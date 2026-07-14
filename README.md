@@ -12,7 +12,7 @@
 - [x] **M4** 评分与信号引擎
 - [x] **M5** LLM 专家投票层
 - [x] **M6** 调度 + 盘中监控 + 风控
-- [ ] M7 记忆复盘 + 报表
+- [x] **M7** 记忆复盘 + 报表
 - [ ] M8 生产部署（engine 守护进程 + PostgreSQL）
 
 方案与进度：[docs/PLAN.md](docs/PLAN.md) · [DEVLOG.md](DEVLOG.md) · [docs/milestones/](docs/milestones/)

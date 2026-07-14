@@ -4,6 +4,37 @@
 
 ---
 
+## 2026-07-14 · M7 完成
+
+**做了什么**
+- hws-core::memory（10 单测）：记忆提取/结算、专家表现同步、画像、
+  短期截断+中期统计压缩、复盘四维分析、周报月报、表现面板。
+- hws-engine::postmarket：16:00 盘后全链 + 调度器接入。
+- UI：自定义 KlineChart（ChartView 低层 API 重画蜡烛 + draw_line_series
+  叠 MA5/20/60）、Tab ● 选中标记、总览页通知行。
+- 真实库验收：权益快照与实盘持仓一致（3 仓/90%/浮盈 26.38%）。
+
+**坑**
+- **Button.draw_text 是私有字段**（Label 是 pub）——Tab 高亮不能改字色，
+  换 set_text 加 ● 前缀方案。Makepad 各 widget 字段可见性不统一，
+  动态改样式前先查 struct 定义。
+- CandlestickChart 不支持叠加线系列，但 ChartView 的低层 API
+  （begin/draw_candle/draw_line_series/end）全是 pub——自定义 Widget
+  直接组合即可，不用 fork 组件。nice_ticks 私有，等价重实现 20 行。
+- chrono::Datelike::iso_week 直接给 ISO 周标签，与 TS 手写的
+  getWeekLabel 算法等价（测过 2026-07-14 → 2026-W29）。
+- 权益快照的复利基准：TS 版从 1.0 起步逐日复利，Rust 版取
+  all_daily_equity 最后一条的 total_equity 为基准——首日无历史时 =1.0，
+  语义一致且天然支持从 TS 版导入的历史快照续算。
+
+**下次从哪继续（M8：生产部署）**
+1. hws-engine + hws-store 编译无头守护进程（bin: hws-engined）：
+   main 里就是 TradingContext + spawn_scheduler + 简单健康检查。
+2. PG 迁移：migrations 换 PG 方言检查一遍（documents/JSON payload 均兼容），
+   sqlx 连接串切换；PG advisory lock 替代进程内 Mutex（多实例安全）。
+3. systemd unit + Tailscale 访问说明；GUI 连接远程库的配置项。
+4. 终极对照仍待执行（需 TS 版同日在线）。
+
 ## 2026-07-14 · M6 完成
 
 **做了什么**

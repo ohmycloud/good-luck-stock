@@ -365,6 +365,11 @@ script_mod! {
                                         bg_color: #141420
                                         grid_color: #22223a
                                         border_color: #2a2a44
+                                        // ChartView 内置 draw_text 未配字体族（只设了颜色），
+                                        // 不补会触发 "encountered empty font family" 警告且轴标签不渲染
+                                        draw_text +: {
+                                            text_style: theme.font_regular{font_size: 9}
+                                        }
                                     }
                                 }
                             }

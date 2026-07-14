@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-07-14 · 设置页视觉修正（用户验收反馈）
+
+- Toggle 开启态默认用主题灰（color_inset_active），肉眼几乎看不出开/关。
+  覆盖 `draw_bg.color_active: #30a46c` + `mark_color_active: #ffffff`。
+  Toggle 的 shader 是胶囊 SDF：color_* 系列控制背景，mark_* 控制滑块圆。
+- **PortalList 空态陷阱**：`set_item_range(cx, 0, 1)` 后 `next_visible_item`
+  仍会连续给出 item_id 0,1,2,… 直到把视口填满（虚拟列表的 fill 行为），
+  不判断 item_id 会把 Empty 模板画 N 遍（用户截图里出现 4 次）。
+  正解：空态循环里 `if item_id > 0 { continue }`。todo 官方示例没踩到
+  是因为它的 Empty 模板 height 恰好撑满，这个行为对短模板必现。
+
 ## 2026-07-14 · 设置页（模型提供商配置）
 
 **做了什么**

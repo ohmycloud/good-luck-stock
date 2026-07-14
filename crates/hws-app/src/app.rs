@@ -451,7 +451,15 @@ script_mod! {
                                             draw_text.text_style: theme.font_bold{font_size: 17}
                                         }
                                         View{ width: Fill height: Fit }
-                                        sp_enabled := Toggle{ text: "启用" }
+                                        sp_enabled := Toggle{
+                                            text: "启用"
+                                            // 开启态高亮：背景胶囊转绿、滑块纯白（默认主题灰不显眼）
+                                            draw_bg +: {
+                                                color_active: #30a46c
+                                                mark_color_active: #ffffff
+                                                mark_color_active_hover: #ffffff
+                                            }
+                                        }
                                     }
 
                                     Label{
@@ -817,6 +825,10 @@ impl Widget for ModelList {
                 if models.is_empty() {
                     list.set_item_range(cx, 0, 1);
                     while let Some(item_id) = list.next_visible_item(cx) {
+                        // PortalList 会继续给出填充视口的行号，空态只画第一行
+                        if item_id > 0 {
+                            continue;
+                        }
                         let row = list.item(cx, item_id, id!(Empty));
                         row.draw_all_unscoped(cx);
                     }

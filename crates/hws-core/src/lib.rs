@@ -5,6 +5,7 @@
 //!
 //! M1 将移植原 TS 项目 `types.ts` 的领域模型到 [`types`] 模块。
 
+pub mod calendar;
 pub mod types;
 
 /// 应用版本（M0 占位，供 UI 标题栏显示）。

@@ -4,6 +4,38 @@
 
 ---
 
+## 2026-07-14 · M2 完成
+
+**做了什么**
+- trading-calendar.ts（609 行）→ hws-core::calendar。设计改动：不再隐式取
+  「当前时间」，全部显式传 NaiveDate/NaiveTime（可测试、时区责任上移调用方）；
+  在线日历从「模块级全局缓存」变为可注入的 TradingCalendar 结构。
+- python3 子进程桥（hws-engine::python）：JSON envelope 协议、PYTHONPATH
+  注入 pip --user 路径、tokio timeout + kill_on_drop 强杀。
+- DataSource trait + AkshareSubprocess：股票池/全A/日历走 akshare 子进程，
+  行情/K线/指数走东财→腾讯 HTTP 降级链（reqwest + rustls）。
+- `hws fetch` 六个子命令全部真实数据验收通过（500 成分股、实时行情、
+  90 根 K 线、40 日指数、242 个交易日）。
+
+**坑**
+- **最大的坑：本地 Clash 代理（localhost:7897）**。akshare 的国内数据源
+  （中证官网 excel 下载）走代理后 120s 都拉不完，直连只要几秒。
+  症状特征：shell 直跑 python 正常（zsh 配置里可能没 export 代理），
+  从 Rust spawn 就超时（继承了 GUI/终端会话的代理变量）。
+  用 `lsof -p <pid>` 看到 TCP 连到 localhost:7897 才定位。
+  解决：子进程默认 env_remove 所有代理变量，HWS_KEEP_PROXY=1 逃生。
+- csindex 接口即使直连也波动 14~48s，超时放宽到 120s。
+- 腾讯行情 `~` 分隔协议测试夹具手写必错位，用 `vec!["0"; 46]` 按索引构造。
+
+**下次从哪继续（M3：UI 骨架）**
+1. Makepad Tab 导航（Dashboard/信号/持仓/自选四页只读）。
+   参考 frontend/src/apps/AIQuant/ 的 Tab 结构与 dashboardMeta.ts。
+2. 数据链路：GUI 启动 → tokio 后台加载 SQLite（data/hws.db 已有 M1 导入
+   的 308 信号 + 70000 K线 + M2 拉的实时行情）→ Cx::post_action 推 UI。
+3. K 线 MiniChart 用 Sdf2d 画（参考原 MiniChart.tsx 339 行的画法：
+   蜡烛图 + MA 线）。涨红跌绿（A 股配色！别用美股红绿方向）。
+4. 启动时 `cargo run -- --hot` 开热重载调 UI 布局。
+
 ## 2026-07-14 · M1 完成
 
 **做了什么**

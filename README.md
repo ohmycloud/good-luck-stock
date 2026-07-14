@@ -7,7 +7,7 @@
 
 - [x] **M0** 脚手架（workspace + Makepad 空窗口）
 - [x] **M1** 领域模型 + SQLite 存储 + 老数据导入
-- [ ] M2 交易日历 + AKShare 数据采集
+- [x] **M2** 交易日历 + AKShare 数据采集
 - [ ] M3 UI 骨架（Dashboard / 信号 / 持仓 / 自选 + K线）
 - [ ] M4 评分与信号引擎
 - [ ] M5 LLM 专家投票层

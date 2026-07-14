@@ -61,6 +61,8 @@ pub enum DocKind {
     IntradayMonitorStatus,
     /// key = "singleton"（Vec<String> 黑名单代码）
     Blacklist,
+    /// key = 年份字符串（OnlineCalendarCache，在线交易日历）
+    TradingCalendar,
 }
 
 impl DocKind {
@@ -94,6 +96,7 @@ impl DocKind {
             Self::PerformanceDashboard => "performance_dashboard",
             Self::IntradayMonitorStatus => "intraday_monitor_status",
             Self::Blacklist => "blacklist",
+            Self::TradingCalendar => "trading_calendar",
         }
     }
 }

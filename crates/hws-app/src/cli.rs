@@ -134,6 +134,127 @@ pub fn run_fetch(args: &[String]) -> anyhow::Result<()> {
     })
 }
 
+
+/// `hws analyze [--db=路径]`
+///
+/// M4 验收：用库里已有数据跑一遍完整评分链（不含 LLM，专家用规则 fallback），
+/// 打印候选信号 TOP 10。
+pub fn run_analyze(args: &[String]) -> anyhow::Result<()> {
+    let db_path = db_path_from(
+        args.iter()
+            .find_map(|a| a.strip_prefix("--db="))
+            .map(String::from)
+            .as_ref(),
+    );
+    let rt = tokio::runtime::Runtime::new()?;
+    rt.block_on(async {
+        let repo = open_repo(&db_path).await?;
+
+        // 输入：股票池 + 行情缓存 + 指数历史 + K线 + 策略配置
+        let stock_pool: Vec<hws_core::types::WatchlistCandidate> = repo
+            .get_doc(DocKind::StockPool, SINGLETON)
+            .await?
+            .ok_or_else(|| anyhow::anyhow!("无股票池，先 hws fetch pool"))?;
+        let quote_cache: hws_core::types::QuoteCache = repo
+            .get_doc(DocKind::QuoteCache, SINGLETON)
+            .await?
+            .ok_or_else(|| anyhow::anyhow!("无行情缓存，先 hws fetch quotes"))?;
+        let index_history: Option<hws_core::types::IndexHistoryCache> =
+            repo.get_doc(DocKind::IndexHistoryCache, SINGLETON).await?;
+        let config: hws_core::types::StrategyConfig = repo
+            .get_doc(DocKind::StrategyConfig, SINGLETON)
+            .await?
+            .ok_or_else(|| anyhow::anyhow!("无策略配置（hws import 导入）"))?;
+
+        let quotes: std::collections::HashMap<String, hws_core::types::SpotQuote> = quote_cache
+            .quotes
+            .iter()
+            .map(|q| (q.code.clone(), q.clone()))
+            .collect();
+
+        // K 线（只取行情缓存覆盖的股票）
+        let mut history_map = std::collections::HashMap::new();
+        for code in quotes.keys() {
+            let history = repo.kline_history(code, 250).await?;
+            if history.len() >= 20 {
+                history_map.insert(code.clone(), history);
+            }
+        }
+        anyhow::ensure!(!history_map.is_empty(), "无K线数据，先 hws fetch kline <code>");
+
+        let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+        let now_iso = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+
+        // 市场状态
+        let stock_returns: Vec<f64> = stock_pool
+            .iter()
+            .filter_map(|c| quotes.get(&c.code))
+            .map(|q| q.change_percent)
+            .collect();
+        let market_state = hws_core::market::build_market_state(
+            &today,
+            &stock_returns,
+            index_history.as_ref().map(|c| c.items.as_slice()).unwrap_or(&[]),
+            hws_core::market::SocialSentimentInput::default(),
+        );
+        let regime = hws_core::market::market_regime(&market_state);
+        println!(
+            "市场状态: {:?}/{:?}/{:?} 体制={:?} 中证500 20日 {:+.2}% 上涨占比 {:.0}%",
+            market_state.trend, market_state.volatility, market_state.sentiment, regime,
+            market_state.csi500_return20d, market_state.rising_ratio * 100.0,
+        );
+
+        // 快照 + 横截面排名
+        let strength_map = hws_core::scoring::build_industry_strength_map(&stock_pool, &quotes);
+        let trend_map =
+            hws_core::scoring::build_industry_trend_map(&stock_pool, &quotes, &history_map);
+        let mut snapshots: Vec<hws_core::types::StockSnapshot> = stock_pool
+            .iter()
+            .filter_map(|c| {
+                let quote = quotes.get(&c.code)?;
+                let history = history_map.get(&c.code)?;
+                Some(hws_core::scoring::build_snapshot(
+                    c, quote, history, &config,
+                    Some(&strength_map), Some(&trend_map),
+                ))
+            })
+            .collect();
+        hws_core::scoring::apply_cross_sectional_momentum_ranks(&mut snapshots);
+        println!("候选快照: {} 只（行情∩K线）", snapshots.len());
+
+        // 信号（专家 = 规则 fallback，M5 接 LLM）
+        let mut signals: Vec<hws_core::types::Signal> = snapshots
+            .iter()
+            .map(|s| {
+                hws_core::fusion::build_signal(hws_core::fusion::SignalInputs {
+                    snapshot: s,
+                    market_state: &market_state,
+                    config: &config,
+                    expert: None,
+                    learned_weights: None,
+                    history: history_map.get(&s.code).map(Vec::as_slice),
+                    event_veto: None,
+                    trades: None,
+                    trade_date: &today,
+                    created_at: &now_iso,
+                })
+            })
+            .collect();
+        signals.sort_by(|a, b| b.final_score.total_cmp(&a.final_score));
+
+        println!("\nTOP 10 信号:");
+        for s in signals.iter().take(10) {
+            println!(
+                "  {:?}\t{} {}\t综合 {:.1}\t技术 {:.1}\t量化 {:.1}\t{}",
+                s.action, s.code, s.name, s.final_score,
+                s.technical.total, s.quant.total,
+                s.watch_reasons.first().map(String::as_str).unwrap_or("-"),
+            );
+        }
+        anyhow::Ok(())
+    })
+}
+
 const FETCH_USAGE: &str = "用法: hws fetch <probe|pool|quotes|kline|index|calendar> [参数…] [--db=路径]";
 
 fn db_path_from(arg: Option<&String>) -> PathBuf {

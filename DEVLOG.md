@@ -4,6 +4,41 @@
 
 ---
 
+## 2026-07-14 · M4 完成
+
+**做了什么**
+- service.ts 评分链全量移植为 hws-core 四个纯函数模块：
+  indicators（指标）/ market（市场状态）/ scoring（快照+三流评分）/
+  fusion（融合+Conviction Filter+动作判定）。全部无 IO、显式传时间。
+- 黄金回归测试：把库里 308 个 TS 版历史信号当「输入输出对」回放——
+  snapshot+marketState 喂给 Rust 版，比对 technical/quant/composite/action。
+  技术分量化分 308/308 一致；composite/action 在 126 个可比样本上全一致。
+- `hws analyze`：真实数据端到端（市场状态→快照→横截面→信号 TOP10）。
+
+**坑**
+- **黄金回归暴露历史数据版本差异**：库里信号是旧版 TS 生成的，缺「追高扣分」
+  「LLM 全降级强制 watch」两个后加行为。最初 105 个 composite 不一致全是这个原因
+  ——不是移植错了，是「黄金标准」本身旧了。教训：黄金回归要先确认基准数据
+  和目标代码版本一致；版本不可比时按行为特征分级跳过（能比多少比多少，
+  composite 可比就不因 action 不可比而全跳）。
+- TS `Number(bool)` 隐式转换在技术分 trend 里大量出现，Rust 用 `as u8 as f64`
+  精确复刻，不能改写成更"优雅"的分支——那会改变 0-5 区间的连续值。
+- `quant_weights_shift_with_regime` 首版断言"牛市分>熊市分"是错的：
+  mean_reversion 对站上均线的股票几乎恒满分，熊市加权它后总分反而更高。
+  这是 TS 版既有行为。教训：断言前先跑 TS 版确认预期，别凭直觉。
+- f64 字面量运算链推导不出类型时（`(a-b).abs()`）需显式 `: f64`。
+
+**下次从哪继续（M5：LLM 层）**
+1. llm-provider-adapter.ts（164 行）→ hws-engine::llm::provider：
+   OpenAI 兼容 chat/completions，per-provider 并发限制（tokio Semaphore）。
+2. llm-inference.ts（1384 行）：45 专家投票编排。核心是
+   runExpertVoting：分层→组 prompt（含记忆/画像/FactPool 摘要）→并发调用
+   →解析 verdict/confidence→聚合共识。fallback 链：主模型→备用模型→规则。
+3. llm-extraction.ts（660 行）：公告/新闻/舆情三个提取 agent。
+4. AI 配置已在 M1 导入（ai-config.json → documents 表），provider/expert
+   定义直接可用；测试用 mock HTTP（不真调 LLM）+ 可选真实 key 冒烟。
+5. UI：AIConfigTab 可后置，先保证引擎链路跑通。
+
 ## 2026-07-14 · M3 完成
 
 **做了什么**

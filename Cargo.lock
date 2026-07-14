@@ -797,9 +797,11 @@ name = "hws-core"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "hws-store",
  "serde",
  "serde_json",
  "thiserror 2.0.18 (registry+https://github.com/rust-lang/crates.io-index)",
+ "tokio",
 ]
 
 [[package]]

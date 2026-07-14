@@ -14,6 +14,12 @@ fn main() {
                 std::process::exit(1);
             }
         }
+        Some("analyze") => {
+            if let Err(e) = cli::run_analyze(&args[2..]) {
+                eprintln!("分析失败: {e:#}");
+                std::process::exit(1);
+            }
+        }
         Some("fetch") => {
             if let Err(e) = cli::run_fetch(&args[2..]) {
                 eprintln!("拉取失败: {e:#}");

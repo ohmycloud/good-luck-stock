@@ -135,11 +135,19 @@ pub fn run_fetch(args: &[String]) -> anyhow::Result<()> {
 }
 
 
-/// `hws analyze [--db=路径]`
+/// `hws analyze [--db=路径] [--with-llm] [--model=模型名] [--top=N]`
 ///
-/// M4 验收：用库里已有数据跑一遍完整评分链（不含 LLM，专家用规则 fallback），
-/// 打印候选信号 TOP 10。
+/// M4 验收：完整评分链（默认专家=规则 fallback）。
+/// M5 验收：`--with-llm` 时对 TOP N（默认 3）候选跑 45 专家 LLM 投票；
+/// ai-config 未给专家分配模型时，用 `--model` 临时分配给全部 LLM 专家。
 pub fn run_analyze(args: &[String]) -> anyhow::Result<()> {
+    let with_llm = args.iter().any(|a| a == "--with-llm");
+    let model_override = args.iter().find_map(|a| a.strip_prefix("--model=")).map(String::from);
+    let llm_top: usize = args
+        .iter()
+        .find_map(|a| a.strip_prefix("--top="))
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(3);
     let db_path = db_path_from(
         args.iter()
             .find_map(|a| a.strip_prefix("--db="))
@@ -222,7 +230,100 @@ pub fn run_analyze(args: &[String]) -> anyhow::Result<()> {
         hws_core::scoring::apply_cross_sectional_momentum_ranks(&mut snapshots);
         println!("候选快照: {} 只（行情∩K线）", snapshots.len());
 
-        // 信号（专家 = 规则 fallback，M5 接 LLM）
+        // LLM 专家投票（--with-llm 时对预筛 TOP N 跑，其余规则 fallback）
+        let mut expert_scores: std::collections::HashMap<String, hws_core::types::ExpertScore> =
+            Default::default();
+        if with_llm {
+            let mut ai_config: hws_core::types::AIConfig = repo
+                .get_doc(DocKind::AiConfig, SINGLETON)
+                .await?
+                .ok_or_else(|| anyhow::anyhow!("无 AI 配置（config/ai-config.json 未导入）"))?;
+            // 临时模型分配：ai-config 未配置专家模型时用 --model 补齐
+            if let Some(model) = &model_override {
+                for provider in &mut ai_config.providers {
+                    if provider.enabled && !provider.models.contains(model) {
+                        provider.models.push(model.clone());
+                    }
+                }
+                let provider = ai_config
+                    .providers
+                    .iter()
+                    .find(|p| p.enabled && !p.api_key.is_empty())
+                    .ok_or_else(|| anyhow::anyhow!("无启用的 provider"))?;
+                let model_ref = hws_core::types::AIModelRef {
+                    provider_id: provider.id.clone(),
+                    provider_name: provider.name.clone(),
+                    model_id: model.clone(),
+                    display_name: format!("{model} ({})", provider.name),
+                };
+                for expert in &mut ai_config.experts {
+                    if expert.layer != hws_core::types::ExpertLayer::RuleFunctions
+                        && expert.assigned_model.is_none()
+                    {
+                        expert.assigned_model = Some(model_ref.clone());
+                    }
+                }
+            }
+            let has_assigned = ai_config.experts.iter().any(|e| e.assigned_model.is_some());
+            anyhow::ensure!(
+                has_assigned,
+                "专家均未分配模型：加 --model=<模型名>（如 --model=deepseek-chat）"
+            );
+
+            // 预筛：候选池分 TOP N 跑 LLM
+            let mut ranked: Vec<(&hws_core::types::StockSnapshot, f64)> = snapshots
+                .iter()
+                .map(|s| (s, hws_core::scoring::build_candidate_pool_score(s)))
+                .collect();
+            ranked.sort_by(|a, b| b.1.total_cmp(&a.1));
+            let targets: Vec<&hws_core::types::StockSnapshot> =
+                ranked.iter().take(llm_top).map(|(s, _)| *s).collect();
+            println!(
+                "\nLLM 投票: {} 只候选（预筛 TOP {llm_top}），provider={}",
+                targets.len(),
+                ai_config
+                    .providers
+                    .iter()
+                    .filter(|p| p.enabled)
+                    .map(|p| p.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(",")
+            );
+            for s in targets {
+                let start = std::time::Instant::now();
+                let result =
+                    hws_engine::llm::voting::run_expert_voting(hws_engine::llm::voting::VotingInputs {
+                        snapshot: s,
+                        market_state: &market_state,
+                        ai_config: &ai_config,
+                        expert_weights: None,
+                        profiles: None,
+                        fact_pool_summary: None,
+                        memory_store: None,
+                        history: history_map.get(&s.code).map(Vec::as_slice),
+                        fact_pool: None,
+                        fundamentals: None,
+                    })
+                    .await;
+                println!(
+                    "  {} {}: score={:.1} consensus={:.2} {}↑{}↓{}− LLM成功={} 规则降级={} 模拟={} 耗时{:.0}s",
+                    s.code,
+                    s.name,
+                    result.score.score,
+                    result.score.consensus,
+                    result.score.bullish_count,
+                    result.score.bearish_count,
+                    result.score.neutral_count,
+                    result.score.llm_success_count,
+                    result.score.rule_fallback_count.unwrap_or(0),
+                    result.score.is_simulated,
+                    start.elapsed().as_secs_f64(),
+                );
+                expert_scores.insert(s.code.clone(), result.score);
+            }
+        }
+
+        // 信号（有 LLM 结果的用真实专家分，其余规则 fallback）
         let mut signals: Vec<hws_core::types::Signal> = snapshots
             .iter()
             .map(|s| {
@@ -230,7 +331,7 @@ pub fn run_analyze(args: &[String]) -> anyhow::Result<()> {
                     snapshot: s,
                     market_state: &market_state,
                     config: &config,
-                    expert: None,
+                    expert: expert_scores.get(&s.code).cloned(),
                     learned_weights: None,
                     history: history_map.get(&s.code).map(Vec::as_slice),
                     event_veto: None,

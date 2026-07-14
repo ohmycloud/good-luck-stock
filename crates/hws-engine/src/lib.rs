@@ -5,6 +5,7 @@
 //! 编译为无头守护进程，通信层从进程内 channel 换为网络协议即可。
 
 pub mod data;
+pub mod llm;
 pub mod python;
 
 /// UI → 引擎 的指令（M0 占位，随 milestone 扩展）。

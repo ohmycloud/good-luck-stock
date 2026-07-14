@@ -4,6 +4,39 @@
 
 ---
 
+## 2026-07-14 · M5 完成
+
+**做了什么**
+- LLM 层六模块移植（~2200 行 TS → hws-engine::llm）：provider 适配 /
+  响应解析 / 规则专家 / prompt 组装 / 45 专家投票编排 / 3 提取 agent。
+- mock HTTP 集成测试：手写 20 行 TcpListener 假 OpenAI 服务器，
+  测通全成功 / 跨 provider fallback / 全失败降级三条链路，不烧真 token。
+- 真实 deepseek key 冒烟：30 专家全 LLM 投票零降级，深科技 consensus 0.49
+  被正确压 watch——LLM 真实分歧比规则 fallback 有信息量得多。
+
+**坑**
+- **发现 TS 版聚合 bug**：buildFallbackVote 保留 assignedModel.modelId，
+  而 aggregateVotes 用 `modelId === 'rule-fallback'` 识别规则降级——
+  有模型分配的专家降级后会被误计为 llmFallbackCount，isSimulated 失真。
+  Rust 版统一改写 "rule-fallback"（记入 M5.md 有意差异清单）。
+- 用户的 ai-config.json 里 provider.models 为空、专家均未分配模型
+  ——老系统靠 UI 配置，导入的数据反映的是「还没配完」的状态。
+  CLI 加 --model 临时分配，正式路径等 AI 配置 UI。
+- reqwest 客户端复用：每专家新建 Client 会耗尽连接池，
+  mock 测试 10 并发下偶发 hang——用 builder 每次新建但 Connection: close。
+- Rust 闭包捕获 &FactPool 传给 async fn 的生命周期：run_agent_with_fallback
+  的 call_fn 用 `Fn(AIProvider, String) -> Fut`（owned 参数）绕开。
+
+**下次从哪继续（M6：调度 + 盘中 + 风控 + 交互）**
+1. 目标清单已写在 docs/milestones/M6.md（含 M4 遗留的终极对照验收）。
+2. scheduler.ts（442 行）→ tokio 定时任务：07:30/08:05/09:25/09:31/16:00，
+   用 hws-core::calendar 判交易日，非交易日跳过。
+3. 完整盘前分析编排（runStockAnalysisDaily，service.ts:4139-）：
+   刷新池→行情→市场状态→快照→LLM投票→信号→持仓评估→落库。
+4. updatePositionRuntime / pollIntradayOnce / 风控状态机 / 交互指令
+   （确认/拒绝/平仓/减仓）——EngineCommand/EngineEvent 要扩展成真的消息集。
+5. UI：信号页加确认/拒绝按钮，持仓页加平仓/减仓，接 EngineCommand。
+
 ## 2026-07-14 · M4 完成
 
 **做了什么**

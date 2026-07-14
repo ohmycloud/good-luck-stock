@@ -1,0 +1,20 @@
+[package]
+name = "hws-app"
+description = "Makepad GUI：UI 只消费引擎推送的状态快照 + 发送指令"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "hws"
+path = "src/main.rs"
+
+[dependencies]
+hws-core.workspace = true
+hws-store.workspace = true
+hws-engine.workspace = true
+makepad-widgets.workspace = true
+tokio.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

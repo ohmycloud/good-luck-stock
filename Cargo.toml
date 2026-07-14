@@ -1,0 +1,40 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/hws-core",
+    "crates/hws-store",
+    "crates/hws-engine",
+    "crates/hws-app",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0"
+
+[workspace.dependencies]
+# 内部 crate
+hws-core = { path = "crates/hws-core" }
+hws-store = { path = "crates/hws-store" }
+hws-engine = { path = "crates/hws-engine" }
+
+# UI：钉住 commit 保证可复现（Makepad 2.0 / Splash API，2026-07-10）
+makepad-widgets = { git = "https://github.com/makepad/makepad", rev = "4f9ce7a8bb3fd19e5c61dcf13edd2e6d4a04cefc" }
+
+# 异步运行时与序列化
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "process", "sync", "fs"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# 存储：sqlx + SQLite 先行，SQL 保持 PG 兼容子集（M8 切 PostgreSQL）
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate", "chrono"] }
+
+# 通用
+chrono = { version = "0.4", features = ["serde"] }
+anyhow = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[profile.release]
+lto = true

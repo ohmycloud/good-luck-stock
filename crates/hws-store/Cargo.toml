@@ -1,0 +1,17 @@
+[package]
+name = "hws-store"
+description = "sqlx repository 层：SQLite 先行，SQL 保持 PG 兼容子集"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+hws-core.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+tracing.workspace = true

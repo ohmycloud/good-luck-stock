@@ -1,0 +1,16 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# 本地数据（开发期数据库、导入的老数据副本）
+/data/
+*.db
+*.db-shm
+*.db-wal
+
+# 环境与密钥
+.env
+*.local.json
+
+# 系统
+.DS_Store

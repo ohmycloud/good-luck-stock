@@ -1,0 +1,12 @@
+[package]
+name = "hws-core"
+description = "领域模型与纯业务逻辑（评分、风控、日历、记忆）——无 IO 依赖"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+thiserror.workspace = true

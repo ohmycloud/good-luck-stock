@@ -512,9 +512,14 @@ fn db_path_from(arg: Option<&String>) -> PathBuf {
 }
 
 async fn open_repo(db_path: &PathBuf) -> anyhow::Result<Repo> {
-    if let Some(parent) = db_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let pool = hws_store::open_db(db_path).await?;
+    // HWS_DB_URL 优先（生产模式连远程 PG）；否则本地 SQLite 文件
+    let pool = if let Ok(url) = std::env::var("HWS_DB_URL") {
+        hws_store::open_db_url(&url).await?
+    } else {
+        if let Some(parent) = db_path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        hws_store::open_db(db_path).await?
+    };
     Ok(Repo::new(pool))
 }

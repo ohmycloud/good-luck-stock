@@ -1,0 +1,20 @@
+[package]
+name = "hws-engined"
+description = "无头引擎守护进程：调度器 + 交易执行，7×24 跑在服务器（M8 生产形态）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "hws-engined"
+path = "src/main.rs"
+
+[dependencies]
+hws-core.workspace = true
+hws-store.workspace = true
+hws-engine.workspace = true
+tokio = { workspace = true, features = ["signal"] }
+chrono.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

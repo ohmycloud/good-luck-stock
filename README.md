@@ -13,15 +13,19 @@
 - [x] **M5** LLM 专家投票层
 - [x] **M6** 调度 + 盘中监控 + 风控
 - [x] **M7** 记忆复盘 + 报表
-- [ ] M8 生产部署（engine 守护进程 + PostgreSQL）
+- [x] **M8** 生产部署（engine 守护进程 + PostgreSQL）
 
 方案与进度：[docs/PLAN.md](docs/PLAN.md) · [DEVLOG.md](DEVLOG.md) · [docs/milestones/](docs/milestones/)
 
 ## 运行
 
 ```bash
-cargo run -p hws-app        # GUI
+cargo run -p hws-app        # GUI（单机模式，本地 SQLite）
 cargo test                  # 全部测试
+
+# 生产模式（见 docs/DEPLOY.md）
+HWS_DB_URL=postgres://…  hws-engined   # 服务器：引擎守护进程
+HWS_DB_URL=postgres://…  hws           # 本机：GUI 连远程库
 ```
 
 ## 结构
@@ -29,8 +33,9 @@ cargo test                  # 全部测试
 ```
 crates/
 ├── hws-core/      # 领域模型 + 纯业务逻辑（无 IO）
-├── hws-store/     # sqlx repository（SQLite 先行，SQL 保持 PG 兼容）
-├── hws-engine/    # 调度、数据采集、LLM（与 UI 只通过消息通信）
+├── hws-store/     # sqlx repository（SQLite / PostgreSQL 双后端）
+├── hws-engine/    # 调度、数据采集、LLM、交易执行
+├── hws-engined/   # 无头守护进程（bin: hws-engined，服务器 7×24）
 └── hws-app/       # Makepad GUI（bin: hws）
 ```
 

@@ -823,6 +823,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "hws-engined"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "hws-core",
+ "hws-engine",
+ "hws-store",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "hws-store"
 version = "0.1.0"
 dependencies = [

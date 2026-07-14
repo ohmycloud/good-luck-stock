@@ -4,6 +4,37 @@
 
 ---
 
+## 2026-07-14 · M8 完成（全部 milestone 收官）
+
+**做了什么**
+- 存储层 SqlitePool → AnyPool：M1 埋的「SQL 只写 PG 兼容子集」关口一次兑现，
+  repo.rs 20 处 SQL 零改动，只换了 4 行类型签名。
+- HWS_DB_URL 贯通 GUI/CLI/守护进程；hws-engined 无头进程（调度+日历+心跳）；
+  systemd 模板 + DEPLOY.md。
+- 本机 PG 14 实测全链：70952 条导入 → analyze 500 快照 → engined 调度器
+  启动 → GUI 连 PG 存活。112 tests 全绿。
+
+**坑**
+- sqlx Any 驱动三件事：`install_default_drivers()` 必须显式调；
+  内存库写法是 `sqlite::memory:` 不是 `sqlite://:memory:`（empty host）；
+  文件 URL 里相对路径含 `..` 解析不可靠（open_db 先 canonicalize）。
+- PRAGMA 是 SQLite 方言，AnyPool 下要按 url 前缀条件执行。
+
+**当初三个拆分关口的复盘**
+- 关口1（SQL 收口 repo + PG 子集）：兑现成本 ≈ 0，最值的一笔预留。
+- 关口2（引擎与 UI 消息通信）：engined 直接复用 TradingContext + 调度器，
+  一行业务代码没改。
+- 关口3（UI 只消费快照）：GUI 换 HWS_DB_URL 即连远程，零改动。
+- 简化取舍：M8 用「共享库」而非网络 RPC——GUI 交易操作在本进程执行写远程库。
+  跨进程交易互斥（PG advisory lock）列入后续迭代。
+
+**项目状态**：M0-M8 全部完成。遗留清单（按优先级）：
+1. 终极对照（需 TS 版同日在线）
+2. PG advisory lock（双进程写库互斥）
+3. FactPool 数据代理（25+ AKShare 接口）+ 07:30 晨间补充
+4. 中期记忆 LLM 压缩（现为统计降级）
+5. 板块异动告警
+
 ## 2026-07-14 · M7 完成
 
 **做了什么**

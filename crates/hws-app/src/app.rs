@@ -1467,10 +1467,14 @@ impl App {
 
 impl MatchEvent for App {
     fn handle_startup(&mut self, cx: &mut Cx) {
-        // 数据库路径：工作目录 data/hws.db（M1 导入的库）
+        // 数据库：HWS_DB_URL 优先（远程 PG），否则本地 data/hws.db
         let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
         let repo = rt.block_on(async {
-            let pool = hws_store::open_db(std::path::Path::new("data/hws.db")).await?;
+            let pool = if let Ok(url) = std::env::var("HWS_DB_URL") {
+                hws_store::open_db_url(&url).await?
+            } else {
+                hws_store::open_db(std::path::Path::new("data/hws.db")).await?
+            };
             anyhow::Ok(std::sync::Arc::new(hws_store::repo::Repo::new(pool)))
         });
         match repo {

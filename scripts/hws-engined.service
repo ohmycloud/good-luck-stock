@@ -1,0 +1,23 @@
+[Unit]
+Description=HWS 引擎守护进程（A 股 AI 辅助决策）
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# 部署路径按实际调整
+WorkingDirectory=%h/hws
+ExecStart=%h/hws/hws-engined
+Restart=on-failure
+RestartSec=10
+
+# 环境：数据库 + 日志级别（敏感信息放 EnvironmentFile，勿写进 unit）
+EnvironmentFile=%h/hws/.env
+Environment=RUST_LOG=info
+
+# 资源与安全
+MemoryMax=2G
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

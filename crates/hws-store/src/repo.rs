@@ -6,20 +6,20 @@
 use hws_core::types::*;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
-use sqlx::SqlitePool;
+use sqlx::AnyPool;
 
 use crate::documents::DocKind;
 
 pub struct Repo {
-    pool: SqlitePool,
+    pool: AnyPool,
 }
 
 impl Repo {
-    pub fn new(pool: SqlitePool) -> Self {
+    pub fn new(pool: AnyPool) -> Self {
         Self { pool }
     }
 
-    pub fn pool(&self) -> &SqlitePool {
+    pub fn pool(&self) -> &AnyPool {
         &self.pool
     }
 

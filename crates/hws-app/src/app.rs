@@ -100,6 +100,7 @@ script_mod! {
                             tab_signals := TabButton{ text: "信号" }
                             tab_positions := TabButton{ text: "持仓" }
                             tab_watchlist := TabButton{ text: "自选" }
+                            tab_review := TabButton{ text: "复盘" }
 
                             View{ width: Fill height: Fit }
                             status_label := Label{
@@ -387,6 +388,165 @@ script_mod! {
                                         // 不补会触发 "encountered empty font family" 警告且轴标签不渲染
                                         draw_text +: {
                                             text_style: theme.font_regular{font_size: 9}
+                                        }
+                                    }
+                                }
+                            }
+
+                            // ---------- 复盘页 ----------
+                            page_review := View{
+                                width: Fill
+                                height: Fill
+                                flow: Right
+                                padding: 16
+                                spacing: 12
+                                visible: false
+
+                                // 左：复盘记录 + 周月报
+                                View{
+                                    width: Fill
+                                    height: Fill
+                                    flow: Down
+                                    spacing: 8
+
+                                    review_equity := Label{
+                                        text: ""
+                                        draw_text.color: #aaaacc
+                                        draw_text.text_style.font_size: 11
+                                    }
+                                    Label{
+                                        text: "记忆复盘（卖出复盘记录）"
+                                        draw_text.color: #ccccee
+                                        draw_text.text_style: theme.font_bold{font_size: 13}
+                                    }
+                                    reviews_list := #(ReviewsList::register_widget(vm)){
+                                        width: Fill
+                                        height: Fill
+
+                                        list := PortalList{
+                                            width: Fill
+                                            height: Fill
+                                            flow: Down
+
+                                            Row := RoundedView{
+                                                width: Fill
+                                                height: Fit
+                                                flow: Down
+                                                padding: Inset{left: 14 top: 8 right: 14 bottom: 8}
+                                                margin: Inset{bottom: 4}
+                                                spacing: 3
+                                                show_bg: true
+                                                draw_bg.color: #1b1b29
+                                                draw_bg.border_radius: 6.0
+
+                                                View{
+                                                    width: Fill
+                                                    height: Fit
+                                                    flow: Right
+                                                    align: Align{y: 0.5}
+                                                    r_name := Label{ width: 170 text: "" draw_text.color: #e0e0f0 draw_text.text_style: theme.font_bold{font_size: 12} }
+                                                    r_pnl := Label{ width: 90 text: "" draw_text.text_style: theme.font_bold{font_size: 12} }
+                                                    r_dates := Label{ width: Fill text: "" draw_text.color: #777799 draw_text.text_style.font_size: 9 }
+                                                }
+                                                r_reason := Label{ width: Fill text: "" draw_text.color: #9999bb draw_text.text_style.font_size: 10 }
+                                                r_dims := Label{ width: Fill text: "" draw_text.color: #8888aa draw_text.text_style.font_size: 9 }
+                                                r_lessons := Label{ width: Fill text: "" draw_text.color: #d0a54a draw_text.text_style.font_size: 9 }
+                                            }
+
+                                            Empty := View{
+                                                width: Fill
+                                                height: 60
+                                                align: Center
+                                                Label{
+                                                    text: "暂无复盘记录。平仓后自动生成卖出复盘。"
+                                                    draw_text.color: #666688
+                                                    draw_text.text_style.font_size: 11
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // 右：专家表现 + 周月报
+                                View{
+                                    width: 460
+                                    height: Fill
+                                    flow: Down
+                                    spacing: 8
+
+                                    Label{
+                                        text: "专家表现（按胜率降序）"
+                                        draw_text.color: #ccccee
+                                        draw_text.text_style: theme.font_bold{font_size: 13}
+                                    }
+                                    experts_list := #(ExpertsList::register_widget(vm)){
+                                        width: Fill
+                                        height: Fill
+
+                                        list := PortalList{
+                                            width: Fill
+                                            height: Fill
+                                            flow: Down
+
+                                            Row := RoundedView{
+                                                width: Fill
+                                                height: 40
+                                                flow: Right
+                                                align: Align{y: 0.5}
+                                                padding: Inset{left: 12 right: 12}
+                                                margin: Inset{bottom: 4}
+                                                show_bg: true
+                                                draw_bg.color: #1b1b29
+                                                draw_bg.border_radius: 6.0
+
+                                                e_name := Label{ width: 150 text: "" draw_text.color: #d5d5ea draw_text.text_style.font_size: 11 }
+                                                e_winrate := Label{ width: 80 text: "" draw_text.text_style: theme.font_bold{font_size: 11} }
+                                                e_count := Label{ width: 70 text: "" draw_text.color: #9999bb draw_text.text_style.font_size: 10 }
+                                                e_streak := Label{ width: Fill text: "" draw_text.color: #777799 draw_text.text_style.font_size: 9 }
+                                            }
+
+                                            Empty := View{
+                                                width: Fill
+                                                height: 60
+                                                align: Center
+                                                Label{
+                                                    text: "暂无专家表现数据。LLM 投票 + 盘后结算后生成。"
+                                                    draw_text.color: #666688
+                                                    draw_text.text_style.font_size: 11
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Label{
+                                        text: "周 / 月表现"
+                                        draw_text.color: #ccccee
+                                        draw_text.text_style: theme.font_bold{font_size: 13}
+                                    }
+                                    periods_list := #(PeriodsList::register_widget(vm)){
+                                        width: Fill
+                                        height: 220
+
+                                        list := PortalList{
+                                            width: Fill
+                                            height: Fill
+                                            flow: Down
+
+                                            Row := RoundedView{
+                                                width: Fill
+                                                height: 36
+                                                flow: Right
+                                                align: Align{y: 0.5}
+                                                padding: Inset{left: 12 right: 12}
+                                                margin: Inset{bottom: 4}
+                                                show_bg: true
+                                                draw_bg.color: #1b1b29
+                                                draw_bg.border_radius: 6.0
+
+                                                pd_label := Label{ width: 110 text: "" draw_text.color: #d5d5ea draw_text.text_style: theme.font_bold{font_size: 11} }
+                                                pd_return := Label{ width: 90 text: "" draw_text.text_style: theme.font_bold{font_size: 11} }
+                                                pd_detail := Label{ width: Fill text: "" draw_text.color: #9999bb draw_text.text_style.font_size: 9 }
+                                            }
                                         }
                                     }
                                 }
@@ -861,6 +1021,188 @@ impl Widget for ModelList {
     }
 }
 
+/// 复盘记录列表。
+#[derive(Script, ScriptHook, Widget)]
+pub struct ReviewsList {
+    #[deref]
+    view: View,
+}
+
+impl Widget for ReviewsList {
+    fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        let snap = SNAPSHOT.read().unwrap();
+        while let Some(item) = self.view.draw_walk(cx, scope, walk).step() {
+            if let Some(mut list) = item.as_portal_list().borrow_mut() {
+                if snap.reviews.is_empty() {
+                    list.set_item_range(cx, 0, 1);
+                    while let Some(item_id) = list.next_visible_item(cx) {
+                        if item_id > 0 {
+                            continue;
+                        }
+                        list.item(cx, item_id, id!(Empty)).draw_all_unscoped(cx);
+                    }
+                } else {
+                    list.set_item_range(cx, 0, snap.reviews.len());
+                    while let Some(item_id) = list.next_visible_item(cx) {
+                        let Some(r) = snap.reviews.get(item_id) else { continue };
+                        let row = list.item(cx, item_id, id!(Row));
+                        row.label(cx, ids!(r_name))
+                            .set_text(cx, &format!("{} {}", r.name, r.code));
+                        let pnl = row.label(cx, ids!(r_pnl));
+                        pnl.set_text(cx, &format!("{:+.2}%", r.pnl_percent));
+                        set_label_color(cx, &pnl, pct_color(r.pnl_percent));
+                        row.label(cx, ids!(r_dates)).set_text(
+                            cx,
+                            &format!(
+                                "买 {} {:.2} → 卖 {:.2} · 持有 {} 天",
+                                &r.buy_date[..10.min(r.buy_date.len())],
+                                r.buy_price,
+                                r.sell_price,
+                                r.holding_days as i64
+                            ),
+                        );
+                        row.label(cx, ids!(r_reason)).set_text(cx, &r.sell_reason);
+                        if let Some(dims) = &r.dimension_analysis {
+                            row.label(cx, ids!(r_dims)).set_text(
+                                cx,
+                                &format!(
+                                    "四维: 专家{} · {} · {} · {}",
+                                    if dims.expert.correct { "✓" } else { "✗" },
+                                    dims.technical.note,
+                                    dims.quant.note,
+                                    dims.execution.note
+                                ),
+                            );
+                        } else {
+                            row.label(cx, ids!(r_dims)).set_text(cx, "");
+                        }
+                        row.label(cx, ids!(r_lessons))
+                            .set_text(cx, &r.lessons_learned.join("；"));
+                        row.draw_all_unscoped(cx);
+                    }
+                }
+            }
+        }
+        DrawStep::done()
+    }
+
+    fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        self.view.handle_event(cx, event, scope);
+    }
+}
+
+/// 专家表现列表。
+#[derive(Script, ScriptHook, Widget)]
+pub struct ExpertsList {
+    #[deref]
+    view: View,
+}
+
+impl Widget for ExpertsList {
+    fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        let snap = SNAPSHOT.read().unwrap();
+        while let Some(item) = self.view.draw_walk(cx, scope, walk).step() {
+            if let Some(mut list) = item.as_portal_list().borrow_mut() {
+                if snap.expert_performance.is_empty() {
+                    list.set_item_range(cx, 0, 1);
+                    while let Some(item_id) = list.next_visible_item(cx) {
+                        if item_id > 0 {
+                            continue;
+                        }
+                        list.item(cx, item_id, id!(Empty)).draw_all_unscoped(cx);
+                    }
+                } else {
+                    list.set_item_range(cx, 0, snap.expert_performance.len());
+                    while let Some(item_id) = list.next_visible_item(cx) {
+                        let Some(e) = snap.expert_performance.get(item_id) else { continue };
+                        let row = list.item(cx, item_id, id!(Row));
+                        row.label(cx, ids!(e_name)).set_text(cx, &e.expert_name);
+                        let winrate = row.label(cx, ids!(e_winrate));
+                        winrate.set_text(cx, &format!("{:.0}%", e.win_rate * 100.0));
+                        set_label_color(
+                            cx,
+                            &winrate,
+                            pct_color(e.win_rate - 0.5), // >50% 红（好），<50% 绿
+                        );
+                        row.label(cx, ids!(e_count))
+                            .set_text(cx, &format!("{} 次", e.prediction_count));
+                        let profile = hws_core::memory::build_expert_profile(e);
+                        row.label(cx, ids!(e_streak)).set_text(cx, &profile.recent_streak);
+                        row.draw_all_unscoped(cx);
+                    }
+                }
+            }
+        }
+        DrawStep::done()
+    }
+
+    fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        self.view.handle_event(cx, event, scope);
+    }
+}
+
+/// 周/月表现列表（周在前，月在后）。
+#[derive(Script, ScriptHook, Widget)]
+pub struct PeriodsList {
+    #[deref]
+    view: View,
+}
+
+impl Widget for PeriodsList {
+    fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        let snap = SNAPSHOT.read().unwrap();
+        let total = snap.weekly.len() + snap.monthly.len();
+        while let Some(item) = self.view.draw_walk(cx, scope, walk).step() {
+            if let Some(mut list) = item.as_portal_list().borrow_mut() {
+                list.set_item_range(cx, 0, total);
+                while let Some(item_id) = list.next_visible_item(cx) {
+                    let row = list.item(cx, item_id, id!(Row));
+                    let (label, ret, detail) = if item_id < snap.weekly.len() {
+                        let w = &snap.weekly[item_id];
+                        (
+                            w.week_label.clone(),
+                            w.weekly_return,
+                            format!(
+                                "{} 笔 · 胜率 {:.0}% · 累计 {:+.2}% · 回撤 {:.2}%",
+                                w.trade_count,
+                                w.win_rate * 100.0,
+                                w.cumulative_return,
+                                w.max_drawdown
+                            ),
+                        )
+                    } else {
+                        let Some(m) = snap.monthly.get(item_id - snap.weekly.len()) else {
+                            continue;
+                        };
+                        (
+                            m.month_label.clone(),
+                            m.monthly_return,
+                            format!(
+                                "{} 笔 · 胜率 {:.0}% · 累计 {:+.2}% · 回撤 {:.2}%",
+                                m.trade_count,
+                                m.win_rate * 100.0,
+                                m.cumulative_return,
+                                m.max_drawdown
+                            ),
+                        )
+                    };
+                    row.label(cx, ids!(pd_label)).set_text(cx, &label);
+                    let ret_label = row.label(cx, ids!(pd_return));
+                    ret_label.set_text(cx, &format!("{ret:+.2}%"));
+                    set_label_color(cx, &ret_label, pct_color(ret));
+                    row.label(cx, ids!(pd_detail)).set_text(cx, &detail);
+                    row.draw_all_unscoped(cx);
+                }
+            }
+        }
+        DrawStep::done()
+    }
+
+    fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        self.view.handle_event(cx, event, scope);
+    }
+}
+
 /// 直接改 Label 的文字颜色（Makepad 2.0 字段为 pub，无 apply_over）。
 fn set_label_color(cx: &mut Cx, label: &LabelRef, color: Vec4f) {
     if let Some(mut inner) = label.borrow_mut() {
@@ -886,6 +1228,7 @@ enum Tab {
     Signals,
     Positions,
     Watchlist,
+    Review,
     Settings,
 }
 
@@ -931,6 +1274,7 @@ impl App {
             (Tab::Signals, ids!(page_signals)),
             (Tab::Positions, ids!(page_positions)),
             (Tab::Watchlist, ids!(page_watchlist)),
+            (Tab::Review, ids!(page_review)),
             (Tab::Settings, ids!(page_settings)),
         ] {
             self.ui.view(cx, id).set_visible(cx, t == tab);
@@ -941,6 +1285,7 @@ impl App {
             (Tab::Signals, ids!(tab_signals), "信号"),
             (Tab::Positions, ids!(tab_positions), "持仓"),
             (Tab::Watchlist, ids!(tab_watchlist), "自选"),
+            (Tab::Review, ids!(tab_review), "复盘"),
         ] {
             let button = self.ui.button(cx, id);
             button.set_text(cx, &if t == tab { format!("● {name}") } else { name.to_string() });
@@ -1089,6 +1434,20 @@ impl App {
         self.ui
             .label(cx, ids!(notice_label))
             .set_text(cx, snap.latest_notice.as_deref().unwrap_or(""));
+        if let Some(eq) = &snap.latest_equity {
+            self.ui.label(cx, ids!(review_equity)).set_text(
+                cx,
+                &format!(
+                    "账户净值 {:.4}（{}）· 暴露 {:.0}% · 浮动 {:+.2}% · 回撤 {:.2}% · {} 持仓",
+                    eq.total_equity,
+                    eq.date,
+                    eq.exposure * 100.0,
+                    eq.floating_return_pct,
+                    eq.drawdown_pct,
+                    eq.position_count
+                ),
+            );
+        }
     }
 
     fn load_kline_for(&mut self, code: String, name: String) {
@@ -1266,6 +1625,9 @@ impl MatchEvent for App {
         }
         if self.ui.button(cx, ids!(tab_watchlist)).clicked(actions) {
             self.switch_tab(cx, Tab::Watchlist);
+        }
+        if self.ui.button(cx, ids!(tab_review)).clicked(actions) {
+            self.switch_tab(cx, Tab::Review);
         }
         if self.ui.button(cx, ids!(settings_button)).clicked(actions) {
             // 进设置前先把当前表单收回内存（避免切 provider 丢编辑）

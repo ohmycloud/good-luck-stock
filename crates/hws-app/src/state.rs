@@ -50,6 +50,16 @@ pub struct Snapshot {
     pub kline: Option<(String, Vec<KlinePoint>)>,
     /// 最新未确认通知（周报/月报）
     pub latest_notice: Option<String>,
+    /// 复盘记录（按时间倒序）
+    pub reviews: Vec<ReviewRecord>,
+    /// 专家表现（按胜率降序）
+    pub expert_performance: Vec<ExpertPerformanceEntry>,
+    /// 周报汇总（最新在前）
+    pub weekly: Vec<WeeklySummary>,
+    /// 月报汇总（最新在前）
+    pub monthly: Vec<MonthlySummary>,
+    /// 最新权益快照
+    pub latest_equity: Option<DailyEquitySnapshot>,
 }
 
 /// UI 全局快照存储。写者：后台 loader；读者：draw_walk。
@@ -74,6 +84,11 @@ pub static SNAPSHOT: std::sync::RwLock<Snapshot> = std::sync::RwLock::new(Snapsh
     quote_fetched_at: String::new(),
     kline: None,
     latest_notice: None,
+    reviews: Vec::new(),
+    expert_performance: Vec::new(),
+    weekly: Vec::new(),
+    monthly: Vec::new(),
+    latest_equity: None,
 });
 
 /// 后台线程 → UI 线程的通知动作。
@@ -245,6 +260,34 @@ pub async fn load_snapshot(repo: &Repo) -> anyhow::Result<Snapshot> {
         .max_by(|a, b| a.1.generated_at.cmp(&b.1.generated_at))
         .map(|(_, n)| format!("📋 {}：{}", n.title, n.summary));
 
+    // 复盘页数据
+    let mut reviews: Vec<ReviewRecord> = repo
+        .list_docs::<ReviewRecord>(DocKind::Review)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(_, r)| r)
+        .collect();
+    reviews.sort_by(|a, b| b.trade_date.cmp(&a.trade_date));
+    let mut expert_performance: Vec<ExpertPerformanceEntry> = repo
+        .get_doc::<ExpertPerformanceData>(DocKind::ExpertPerformance, SINGLETON)
+        .await
+        .unwrap_or_default()
+        .map(|d| d.entries)
+        .unwrap_or_default();
+    expert_performance.sort_by(|a, b| b.win_rate.total_cmp(&a.win_rate));
+    let weekly: Vec<WeeklySummary> = repo
+        .get_doc(DocKind::WeeklySummary, SINGLETON)
+        .await
+        .unwrap_or_default()
+        .unwrap_or_default();
+    let monthly: Vec<MonthlySummary> = repo
+        .get_doc(DocKind::MonthlySummary, SINGLETON)
+        .await
+        .unwrap_or_default()
+        .unwrap_or_default();
+    let latest_equity = repo.all_daily_equity().await.unwrap_or_default().pop();
+
     Ok(Snapshot {
         loaded: true,
         load_error: None,
@@ -257,6 +300,11 @@ pub async fn load_snapshot(repo: &Repo) -> anyhow::Result<Snapshot> {
         quote_fetched_at,
         kline: None,
         latest_notice,
+        reviews,
+        expert_performance,
+        weekly,
+        monthly,
+        latest_equity,
     })
 }
 

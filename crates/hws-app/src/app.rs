@@ -107,6 +107,14 @@ script_mod! {
                                 draw_text.color: #666688
                                 draw_text.text_style.font_size: 10
                             }
+                            View{ width: 12 height: Fit }
+                            settings_button := ButtonFlat{
+                                width: 36
+                                height: 36
+                                text: "⚙"
+                                draw_text.color: #9999bb
+                                draw_text.text_style.font_size: 16
+                            }
                         }
 
                         // 页面容器（Overlay 切换 visible）
@@ -373,6 +381,174 @@ script_mod! {
                                     }
                                 }
                             }
+
+                            // ---------- 设置页 ----------
+                            page_settings := View{
+                                width: Fill
+                                height: Fill
+                                flow: Right
+                                visible: false
+
+                                // 左栏：提供商列表
+                                View{
+                                    width: 260
+                                    height: Fill
+                                    flow: Down
+                                    padding: 16
+                                    spacing: 8
+                                    show_bg: true
+                                    draw_bg.color: #17172a
+
+                                    Label{
+                                        text: "模型提供商"
+                                        draw_text.color: #ccccee
+                                        draw_text.text_style: theme.font_bold{font_size: 13}
+                                    }
+                                    provider_list := #(ProviderList::register_widget(vm)){
+                                        width: Fill
+                                        height: Fill
+
+                                        list := PortalList{
+                                            width: Fill
+                                            height: Fill
+                                            flow: Down
+
+                                            Row := RoundedView{
+                                                width: Fill
+                                                height: 40
+                                                flow: Right
+                                                align: Align{y: 0.5}
+                                                padding: Inset{left: 12 right: 12}
+                                                margin: Inset{bottom: 4}
+                                                cursor: MouseCursor.Hand
+                                                show_bg: true
+                                                draw_bg.color: #1b1b29
+                                                draw_bg.border_radius: 6.0
+
+                                                pv_name := Label{ width: Fill text: "" draw_text.color: #d5d5ea draw_text.text_style: theme.font_bold{font_size: 12} }
+                                                pv_dot := Label{ width: Fit text: "●" draw_text.text_style.font_size: 10 }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // 右栏：选中提供商详情
+                                ScrollYView{
+                                    width: Fill
+                                    height: Fill
+                                    flow: Down
+                                    padding: 24
+                                    spacing: 14
+
+                                    View{
+                                        width: Fill
+                                        height: Fit
+                                        flow: Right
+                                        align: Align{y: 0.5}
+                                        sp_title := Label{
+                                            text: "选择左侧提供商"
+                                            draw_text.color: #e0e0f0
+                                            draw_text.text_style: theme.font_bold{font_size: 17}
+                                        }
+                                        View{ width: Fill height: Fit }
+                                        sp_enabled := Toggle{ text: "启用" }
+                                    }
+
+                                    Label{
+                                        text: "API Key"
+                                        draw_text.color: #ccccee
+                                        draw_text.text_style: theme.font_bold{font_size: 12}
+                                    }
+                                    sp_api_key := TextInput{
+                                        width: Fill
+                                        height: Fit
+                                        is_password: true
+                                        empty_text: "输入 API Key…"
+                                    }
+
+                                    Label{
+                                        text: "Base URL"
+                                        draw_text.color: #ccccee
+                                        draw_text.text_style: theme.font_bold{font_size: 12}
+                                    }
+                                    sp_base_url := TextInput{
+                                        width: Fill
+                                        height: Fit
+                                        empty_text: "https://…"
+                                    }
+
+                                    View{
+                                        width: Fill
+                                        height: Fit
+                                        flow: Right
+                                        align: Align{y: 0.5}
+                                        Label{
+                                            text: "模型"
+                                            draw_text.color: #ccccee
+                                            draw_text.text_style: theme.font_bold{font_size: 12}
+                                        }
+                                        View{ width: Fill height: Fit }
+                                        sp_model_input := TextInput{
+                                            width: 260
+                                            height: Fit
+                                            empty_text: "模型名（如 deepseek-chat）"
+                                        }
+                                        View{ width: 8 height: Fit }
+                                        sp_add_model := ButtonFlat{ text: "＋ 添加" draw_text.color: #aabbee }
+                                    }
+
+                                    model_list := #(ModelList::register_widget(vm)){
+                                        width: Fill
+                                        height: 220
+
+                                        list := PortalList{
+                                            width: Fill
+                                            height: Fill
+                                            flow: Down
+
+                                            Row := RoundedView{
+                                                width: Fill
+                                                height: 38
+                                                flow: Right
+                                                align: Align{y: 0.5}
+                                                padding: Inset{left: 12 right: 6}
+                                                margin: Inset{bottom: 4}
+                                                show_bg: true
+                                                draw_bg.color: #1b1b29
+                                                draw_bg.border_radius: 6.0
+
+                                                mv_name := Label{ width: Fill text: "" draw_text.color: #d5d5ea draw_text.text_style.font_size: 11 }
+                                                mv_test := ButtonFlat{ width: Fit text: "测试" draw_text.color: #7d9de0 draw_text.text_style.font_size: 10 }
+                                                mv_delete := ButtonFlat{ width: Fit text: "删除" draw_text.color: #b05050 draw_text.text_style.font_size: 10 }
+                                            }
+
+                                            Empty := View{
+                                                width: Fill
+                                                height: 60
+                                                align: Center
+                                                Label{
+                                                    text: "未配置模型。输入模型名后点击\"添加\"。"
+                                                    draw_text.color: #666688
+                                                    draw_text.text_style.font_size: 11
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    View{
+                                        width: Fill
+                                        height: Fit
+                                        flow: Right
+                                        spacing: 10
+                                        sp_save := Button{ text: "保存配置" }
+                                        sp_status := Label{
+                                            text: ""
+                                            draw_text.color: #8888aa
+                                            draw_text.text_style.font_size: 10
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -574,6 +750,95 @@ impl Widget for WatchList {
     }
 }
 
+/// 提供商列表（设置页左栏）。
+#[derive(Script, ScriptHook, Widget)]
+pub struct ProviderList {
+    #[deref]
+    view: View,
+}
+
+impl Widget for ProviderList {
+    fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        let settings = crate::state::SETTINGS.read().unwrap();
+        let providers = settings.config.as_ref().map(|c| c.providers.as_slice()).unwrap_or(&[]);
+        while let Some(item) = self.view.draw_walk(cx, scope, walk).step() {
+            if let Some(mut list) = item.as_portal_list().borrow_mut() {
+                list.set_item_range(cx, 0, providers.len());
+                while let Some(item_id) = list.next_visible_item(cx) {
+                    let Some(p) = providers.get(item_id) else { continue };
+                    let row = list.item(cx, item_id, id!(Row));
+                    let selected = settings.selected_provider.as_deref() == Some(p.id.as_str());
+                    let name = row.label(cx, ids!(pv_name));
+                    name.set_text(cx, &p.name);
+                    set_label_color(
+                        cx,
+                        &name,
+                        if selected { hex_to_vec4("#ffffff") } else { hex_to_vec4("#d5d5ea") },
+                    );
+                    // 状态点：绿=已启用且有 key，红=未配置
+                    let dot = row.label(cx, ids!(pv_dot));
+                    let ready = p.enabled && !p.api_key.is_empty();
+                    set_label_color(
+                        cx,
+                        &dot,
+                        if ready { hex_to_vec4("#30a46c") } else { hex_to_vec4("#e5484d") },
+                    );
+                    row.draw_all_unscoped(cx);
+                }
+            }
+        }
+        DrawStep::done()
+    }
+
+    fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        self.view.handle_event(cx, event, scope);
+    }
+}
+
+/// 模型列表（设置页右栏；行内测试/删除按钮）。
+#[derive(Script, ScriptHook, Widget)]
+pub struct ModelList {
+    #[deref]
+    view: View,
+}
+
+impl Widget for ModelList {
+    fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        let settings = crate::state::SETTINGS.read().unwrap();
+        let models: Vec<String> = settings
+            .config
+            .as_ref()
+            .zip(settings.selected_provider.as_ref())
+            .and_then(|(c, id)| c.providers.iter().find(|p| &p.id == id))
+            .map(|p| p.models.clone())
+            .unwrap_or_default();
+        while let Some(item) = self.view.draw_walk(cx, scope, walk).step() {
+            if let Some(mut list) = item.as_portal_list().borrow_mut() {
+                if models.is_empty() {
+                    list.set_item_range(cx, 0, 1);
+                    while let Some(item_id) = list.next_visible_item(cx) {
+                        let row = list.item(cx, item_id, id!(Empty));
+                        row.draw_all_unscoped(cx);
+                    }
+                } else {
+                    list.set_item_range(cx, 0, models.len());
+                    while let Some(item_id) = list.next_visible_item(cx) {
+                        let Some(model) = models.get(item_id) else { continue };
+                        let row = list.item(cx, item_id, id!(Row));
+                        row.label(cx, ids!(mv_name)).set_text(cx, model);
+                        row.draw_all_unscoped(cx);
+                    }
+                }
+            }
+        }
+        DrawStep::done()
+    }
+
+    fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        self.view.handle_event(cx, event, scope);
+    }
+}
+
 /// 直接改 Label 的文字颜色（Makepad 2.0 字段为 pub，无 apply_over）。
 fn set_label_color(cx: &mut Cx, label: &LabelRef, color: Vec4f) {
     if let Some(mut inner) = label.borrow_mut() {
@@ -599,6 +864,7 @@ enum Tab {
     Signals,
     Positions,
     Watchlist,
+    Settings,
 }
 
 #[derive(Script, ScriptHook)]
@@ -621,10 +887,102 @@ impl App {
             (Tab::Signals, ids!(page_signals)),
             (Tab::Positions, ids!(page_positions)),
             (Tab::Watchlist, ids!(page_watchlist)),
+            (Tab::Settings, ids!(page_settings)),
         ] {
             self.ui.view(cx, id).set_visible(cx, t == tab);
         }
         self.ui.redraw(cx);
+    }
+
+    /// 把选中 provider 的字段刷到右栏表单。
+    fn apply_provider_form(&mut self, cx: &mut Cx) {
+        let settings = crate::state::SETTINGS.read().unwrap();
+        let provider = settings
+            .config
+            .as_ref()
+            .zip(settings.selected_provider.as_ref())
+            .and_then(|(c, id)| c.providers.iter().find(|p| &p.id == id))
+            .cloned();
+        drop(settings);
+        let Some(p) = provider else { return };
+        self.ui.label(cx, ids!(sp_title)).set_text(cx, &p.name);
+        self.ui.check_box(cx, ids!(sp_enabled)).set_active(cx, p.enabled, Animate::No);
+        self.ui.text_input(cx, ids!(sp_api_key)).set_text(cx, &p.api_key);
+        self.ui.text_input(cx, ids!(sp_base_url)).set_text(cx, &p.base_url);
+        self.ui.label(cx, ids!(sp_status)).set_text(cx, "");
+        self.ui.redraw(cx);
+    }
+
+    /// 把右栏表单当前值写回选中 provider（内存副本，保存按钮才落库）。
+    fn collect_provider_form(&mut self, cx: &mut Cx) {
+        let enabled = self.ui.check_box(cx, ids!(sp_enabled)).active(cx);
+        let api_key = self.ui.text_input(cx, ids!(sp_api_key)).text();
+        let base_url = self.ui.text_input(cx, ids!(sp_base_url)).text();
+        let mut settings = crate::state::SETTINGS.write().unwrap();
+        let selected = settings.selected_provider.clone();
+        if let Some((config, id)) = settings.config.as_mut().zip(selected) {
+            if let Some(p) = config.providers.iter_mut().find(|p| p.id == id) {
+                p.enabled = enabled;
+                p.api_key = api_key.trim().to_string();
+                p.base_url = base_url.trim().to_string();
+            }
+        }
+    }
+
+    fn save_settings(&mut self, cx: &mut Cx) {
+        self.collect_provider_form(cx);
+        let (Some(rt), Some(repo)) = (&self.tokio_rt, &self.repo) else { return };
+        let config = crate::state::SETTINGS.read().unwrap().config.clone();
+        let Some(config) = config else { return };
+        let repo = repo.clone();
+        rt.spawn(async move {
+            let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+            let result = crate::state::save_ai_config(&repo, &config, &now).await;
+            let mut settings = crate::state::SETTINGS.write().unwrap();
+            settings.status = match result {
+                Ok(()) => format!("已保存（{}）", &now[11..19]),
+                Err(e) => format!("保存失败: {e}"),
+            };
+            drop(settings);
+            Cx::post_action(DataAction::AiConfigReady);
+        });
+        self.ui.label(cx, ids!(sp_status)).set_text(cx, "保存中…");
+    }
+
+    /// 测试指定模型连通性（一次最小 chat 调用）。
+    fn test_model(&mut self, model_id: String) {
+        let (Some(rt), Some(_)) = (&self.tokio_rt, &self.repo) else { return };
+        let settings = crate::state::SETTINGS.read().unwrap();
+        let provider = settings
+            .config
+            .as_ref()
+            .zip(settings.selected_provider.as_ref())
+            .and_then(|(c, id)| c.providers.iter().find(|p| &p.id == id))
+            .cloned();
+        drop(settings);
+        let Some(provider) = provider else { return };
+        let provider_id = provider.id.clone();
+        rt.spawn(async move {
+            let start = std::time::Instant::now();
+            let result = hws_engine::llm::provider::call_provider_text(
+                &provider,
+                &model_id,
+                &[hws_engine::llm::provider::ProviderMessage {
+                    role: "user".into(),
+                    content: "回复 ok".into(),
+                }],
+                16,
+                0.0,
+                "hws/SettingsTest",
+                std::time::Duration::from_secs(30),
+            )
+            .await;
+            let (message, ok) = match result {
+                Ok(_) => (format!("{model_id} 连通 ✓ {}ms", start.elapsed().as_millis()), true),
+                Err(e) => (format!("{model_id} 失败: {e}"), false),
+            };
+            Cx::post_action(DataAction::ModelTestDone(provider_id, model_id, message, ok));
+        });
     }
 
     /// 快照就绪后填充静态文案（统计卡、标题、状态栏）。
@@ -715,6 +1073,18 @@ impl MatchEvent for App {
                         }
                     }
                 });
+                // 设置页：加载 AI 配置（不存在时给预置骨架）
+                let settings_repo = repo.clone();
+                rt.spawn(async move {
+                    if let Ok(config) = state::load_ai_config(&settings_repo).await {
+                        let mut settings = crate::state::SETTINGS.write().unwrap();
+                        settings.selected_provider =
+                            config.providers.first().map(|p| p.id.clone());
+                        settings.config = Some(config);
+                        drop(settings);
+                        Cx::post_action(DataAction::AiConfigReady);
+                    }
+                });
                 self.repo = Some(repo);
             }
             Err(e) => {
@@ -774,6 +1144,24 @@ impl MatchEvent for App {
                             .label(cx, ids!(status_label))
                             .set_text(cx, &format!("加载失败: {msg}"));
                     }
+                    DataAction::AiConfigReady => {
+                        let status = crate::state::SETTINGS.read().unwrap().status.clone();
+                        if !status.is_empty() {
+                            self.ui.label(cx, ids!(sp_status)).set_text(cx, &status);
+                        }
+                        self.apply_provider_form(cx);
+                        cx.redraw_all();
+                    }
+                    DataAction::ModelTestDone(_, _, message, ok) => {
+                        let label = self.ui.label(cx, ids!(sp_status));
+                        label.set_text(cx, message);
+                        set_label_color(
+                            cx,
+                            &label,
+                            if *ok { hex_to_vec4("#30a46c") } else { hex_to_vec4("#e5484d") },
+                        );
+                        cx.redraw_all();
+                    }
                 }
             }
         }
@@ -790,6 +1178,113 @@ impl MatchEvent for App {
         }
         if self.ui.button(cx, ids!(tab_watchlist)).clicked(actions) {
             self.switch_tab(cx, Tab::Watchlist);
+        }
+        if self.ui.button(cx, ids!(settings_button)).clicked(actions) {
+            // 进设置前先把当前表单收回内存（避免切 provider 丢编辑）
+            if self.active_tab == Tab::Settings {
+                self.collect_provider_form(cx);
+            }
+            self.switch_tab(cx, Tab::Settings);
+            self.apply_provider_form(cx);
+        }
+
+        // ---- 设置页交互 ----
+        if self.active_tab == Tab::Settings {
+            // 左栏点击 provider 行
+            let provider_list = self.ui.widget(cx, ids!(provider_list));
+            let list = provider_list.portal_list(cx, ids!(list));
+            for (item_id, item) in list.items_with_actions(actions) {
+                if item.as_view().finger_up(actions).is_some() {
+                    // 先保存当前表单编辑，再切换选中
+                    self.collect_provider_form(cx);
+                    let mut settings = crate::state::SETTINGS.write().unwrap();
+                    let id = settings
+                        .config
+                        .as_ref()
+                        .and_then(|c| c.providers.get(item_id))
+                        .map(|p| p.id.clone());
+                    if let Some(id) = id {
+                        settings.selected_provider = Some(id);
+                    }
+                    drop(settings);
+                    self.apply_provider_form(cx);
+                }
+            }
+
+            // 添加模型
+            let add_clicked = self.ui.button(cx, ids!(sp_add_model)).clicked(actions);
+            let input_returned = self
+                .ui
+                .text_input(cx, ids!(sp_model_input))
+                .returned(actions)
+                .is_some();
+            if add_clicked || input_returned {
+                let input = self.ui.text_input(cx, ids!(sp_model_input));
+                let model = input.text().trim().to_string();
+                if !model.is_empty() {
+                    let mut settings = crate::state::SETTINGS.write().unwrap();
+                    let selected = settings.selected_provider.clone();
+                    if let Some((config, id)) = settings.config.as_mut().zip(selected) {
+                        if let Some(p) = config.providers.iter_mut().find(|p| p.id == id) {
+                            if !p.models.contains(&model) {
+                                p.models.push(model);
+                            }
+                        }
+                    }
+                    drop(settings);
+                    input.set_text(cx, "");
+                    self.ui.redraw(cx);
+                }
+            }
+
+            // 模型行内按钮：测试 / 删除
+            let model_list = self.ui.widget(cx, ids!(model_list));
+            let mlist = model_list.portal_list(cx, ids!(list));
+            for (item_id, item) in mlist.items_with_actions(actions) {
+                let model_at = |idx: usize| -> Option<String> {
+                    let settings = crate::state::SETTINGS.read().unwrap();
+                    settings
+                        .config
+                        .as_ref()
+                        .zip(settings.selected_provider.as_ref())
+                        .and_then(|(c, id)| c.providers.iter().find(|p| &p.id == id))
+                        .and_then(|p| p.models.get(idx).cloned())
+                };
+                if item.button(cx, ids!(mv_test)).clicked(actions) {
+                    // 测试前把表单里未保存的 key/url 收进内存副本
+                    self.collect_provider_form(cx);
+                    if let Some(model) = model_at(item_id) {
+                        self.ui
+                            .label(cx, ids!(sp_status))
+                            .set_text(cx, &format!("测试 {model} 中…"));
+                        self.test_model(model);
+                    }
+                }
+                if item.button(cx, ids!(mv_delete)).clicked(actions) {
+                    let mut settings = crate::state::SETTINGS.write().unwrap();
+                    let selected = settings.selected_provider.clone();
+                    if let Some((config, id)) = settings.config.as_mut().zip(selected) {
+                        if let Some(p) = config.providers.iter_mut().find(|p| p.id == id) {
+                            if item_id < p.models.len() {
+                                p.models.remove(item_id);
+                            }
+                        }
+                    }
+                    drop(settings);
+                    self.ui.redraw(cx);
+                }
+            }
+
+            // 启用开关：即时写回内存副本（保存按钮才落库）
+            if self.ui.check_box(cx, ids!(sp_enabled)).changed(actions).is_some() {
+                self.collect_provider_form(cx);
+                self.ui.redraw(cx); // 左栏状态点即时刷新
+            }
+
+            // 保存
+            if self.ui.button(cx, ids!(sp_save)).clicked(actions) {
+                self.save_settings(cx);
+            }
         }
 
         // 自选页点击行 → 加载 K 线

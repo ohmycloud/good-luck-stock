@@ -79,6 +79,85 @@ pub enum DataAction {
     SnapshotReady,
     KlineReady,
     LoadFailed,
+    /// AI 配置已从库加载/保存完成
+    AiConfigReady,
+    /// 模型连通性测试完成（provider_id, model_id, 结果描述, 是否成功）
+    ModelTestDone(String, String, String, bool),
+}
+
+/// 设置页状态（AI 配置的 UI 工作副本）。
+#[derive(Debug, Default)]
+pub struct SettingsState {
+    pub config: Option<hws_core::types::AIConfig>,
+    /// 当前选中的 provider id
+    pub selected_provider: Option<String>,
+    /// 保存状态提示
+    pub status: String,
+}
+
+pub static SETTINGS: std::sync::RwLock<SettingsState> = std::sync::RwLock::new(SettingsState {
+    config: None,
+    selected_provider: None,
+    status: String::new(),
+});
+
+/// 从库加载 AI 配置；不存在时给默认骨架，存在时补齐缺失的预置提供商
+/// （对齐设置页的固定清单；按名称小写匹配去重，不动用户已有配置）。
+pub async fn load_ai_config(repo: &Repo) -> anyhow::Result<hws_core::types::AIConfig> {
+    use hws_store::documents::{DocKind, SINGLETON};
+    let existing: Option<hws_core::types::AIConfig> =
+        repo.get_doc(DocKind::AiConfig, SINGLETON).await?;
+    let mut config = existing.unwrap_or_else(default_ai_config);
+    let have: std::collections::HashSet<String> =
+        config.providers.iter().map(|p| p.name.to_lowercase()).collect();
+    for preset in default_ai_config().providers {
+        if !have.contains(&preset.name.to_lowercase()) {
+            config.providers.push(preset);
+        }
+    }
+    Ok(config)
+}
+
+/// 预置常见提供商骨架（与截图一致的清单；enabled=false 等用户配 key）。
+pub fn default_ai_config() -> hws_core::types::AIConfig {
+    use hws_core::types::{AIConfig, AIProvider};
+    let preset = |id: &str, name: &str, base_url: &str| AIProvider {
+        id: id.into(),
+        name: name.into(),
+        base_url: base_url.into(),
+        api_key: String::new(),
+        models: vec![],
+        concurrency: 3,
+        max_tokens: None,
+        enabled: false,
+        created_at: String::new(),
+        updated_at: String::new(),
+    };
+    AIConfig {
+        version: 1,
+        updated_at: String::new(),
+        providers: vec![
+            preset("openai", "OpenAI", "https://api.openai.com/v1"),
+            preset("anthropic", "Anthropic", "https://api.anthropic.com/v1"),
+            preset("openrouter", "OpenRouter", "https://openrouter.ai/api/v1"),
+            preset("grok", "Grok", "https://api.x.ai/v1"),
+            preset("gemini", "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai"),
+            preset("deepseek", "DeepSeek", "https://api.deepseek.com/v1"),
+        ],
+        experts: vec![],
+        layer_assignments: vec![],
+        extraction_agents: vec![],
+    }
+}
+
+/// 保存 AI 配置到库。
+pub async fn save_ai_config(
+    repo: &Repo,
+    config: &hws_core::types::AIConfig,
+    updated_at: &str,
+) -> anyhow::Result<()> {
+    use hws_store::documents::{DocKind, SINGLETON};
+    repo.put_doc(DocKind::AiConfig, SINGLETON, updated_at, config).await
 }
 
 /// 从 SQLite 加载全量快照（在 tokio 运行时内调用）。

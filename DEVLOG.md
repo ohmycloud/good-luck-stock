@@ -4,6 +4,33 @@
 
 ---
 
+## 2026-07-14 · 设置页（模型提供商配置）
+
+**做了什么**
+- 顶栏加 ⚙ 齿轮按钮 → 设置页（Tab::Settings）：左栏提供商列表
+  （状态点：绿=启用+有key，红=未配置），右栏启用开关/API Key（密码框）/
+  Base URL/模型列表（添加/删除/连通性测试）/保存。
+- SETTINGS 全局状态（RwLock<AIConfig 工作副本>）：编辑先进内存，
+  「保存配置」才落库（documents/ai_config）——切 provider 不丢未保存编辑。
+- 预置六家提供商骨架（OpenAI/Anthropic/OpenRouter/Grok/Gemini/DeepSeek），
+  load 时按名称去重合并进用户已有配置（用户导入的 deepseek 原样保留）。
+- 模型「测试」按钮：真实调一次 chat（16 token 上限），
+  结果经 DataAction::ModelTestDone 回 UI，绿/红着色。
+
+**坑**
+- Splash DSL 的 `#9999ee` 撞上 Rust 浮点字面量歧义（9999e+e 缺指数），
+  编译错误 "expected at least one digit in exponent"。**六位十六进制色值
+  第 5 位是 e 且前面全数字时会踩**，换 #aabbee 绕开。教训：DSL 色值
+  避开 `[0-9]+e[0-9a-f]` 模式。
+- Toggle 即 CheckBox 皮肤，API 是 check_box(...).active(cx)/set_active。
+- TextInput.returned(actions) 返回 Option<(String, KeyModifiers)>，
+  可实现回车快捷添加模型。
+
+**遗留**
+- Anthropic 原生协议（非 OpenAI 兼容）只有 Kimi coding 特例支持；
+  真正的 anthropic.com API 需要 x-api-key 头 + /v1/messages，M6/M7 补。
+- 专家模型分配 UI（45 专家 × 模型下拉）尚未做，属 M6/M7 AI 配置页范畴。
+
 ## 2026-07-14 · M5 完成
 
 **做了什么**

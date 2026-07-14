@@ -4,6 +4,40 @@
 
 ---
 
+## 2026-07-14 · M6 完成
+
+**做了什么**
+- hws-core::trading：持仓运行时/风控状态机/交易构建全部纯函数化（14 单测）。
+- hws-engine::trading::TradingContext：交易执行编排（锁/幂等/实时价回退/
+  盘中轮询）；pipeline：盘前分析完整编排 + 调度器；EngineCommand/Event
+  消息集 + spawn_engine_loop。
+- UI 交互闭环：信号确认/拒绝、持仓减半/平仓按钮 → channel → 引擎 →
+  EngineNotice 状态栏回显 + 快照重载。
+- trading_flow 集成测试用 MockSource 模拟完整交易日，覆盖 12 个交易场景。
+- `hws daily` 真实数据端到端：500 池 → 40 信号，全链生效。
+
+**坑**
+- **T+1 与盘中自动平仓的交互**：当天开仓的持仓触发自动止损时，
+  close_position 会被 T+1 拦截——这是正确行为（A 股规则），但原 TS 代码
+  没有测试覆盖这条路径，集成测试第一版差点把它当 bug "修掉"。
+  教训：先查监管规则再改代码。
+- tokio::spawn 在 Makepad 的 handle_startup 里直接调会 panic
+  （no reactor running）——必须先 `let _guard = rt.enter()`。
+- OpenGuardInputs 校验失败要区分「普通拒绝」和「需落 risk_event 的否决」，
+  异步落库不能在纯函数里做——用 OpenVeto 枚举把事件语义带出来，
+  IO 层拆开处理（第一版用字符串前缀 hack，重构成枚举后清爽了）。
+- MockSource 的 K 线要「温和上涨 + 足量流动性」才能通过硬性过滤产出信号；
+  随机数据全被 veto，集成测试一度 0 信号。
+
+**下次从哪继续（M7：记忆复盘 + 报表 + 打磨）**
+1. memory.ts（1408 行）剩余部分：runDailyMemoryUpdate（盘后记忆写入/回填/
+   压缩）、专家表现同步、buildExpertProfile。
+2. 盘后分析 runStockAnalysisPostMarket：收盘刷新、持仓重评、复盘记录
+   （buildReviewRecord + 四维分析）、板块异动。
+3. 周报月报（generateWeekly/MonthlyReport）+ 通知中心 + performanceDashboard。
+4. UI：告警/通知展示、Tab 选中态高亮、K 线 MA 线（draw_line_series）。
+5. 终极对照待执行：TS 版同日跑一次后 `hws compare`。
+
 ## 2026-07-14 · 设置页视觉修正（用户验收反馈）
 
 - Toggle 开启态默认用主题灰（color_inset_active），肉眼几乎看不出开/关。

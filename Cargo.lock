@@ -787,6 +787,7 @@ dependencies = [
  "hws-engine",
  "hws-store",
  "makepad-widgets",
+ "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",

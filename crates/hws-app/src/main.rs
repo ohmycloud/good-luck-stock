@@ -14,6 +14,18 @@ fn main() {
                 std::process::exit(1);
             }
         }
+        Some("daily") => {
+            if let Err(e) = cli::run_daily(&args[2..]) {
+                eprintln!("盘前分析失败: {e:#}");
+                std::process::exit(1);
+            }
+        }
+        Some("compare") => {
+            if let Err(e) = cli::run_compare(&args[2..]) {
+                eprintln!("对照失败: {e:#}");
+                std::process::exit(1);
+            }
+        }
         Some("analyze") => {
             if let Err(e) = cli::run_analyze(&args[2..]) {
                 eprintln!("分析失败: {e:#}");

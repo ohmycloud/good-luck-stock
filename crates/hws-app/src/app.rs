@@ -242,6 +242,8 @@ script_mod! {
                                             s_experts := Label{ width: 130 text: "" draw_text.color: #9999bb draw_text.text_style.font_size: 10 }
                                             s_range := Label{ width: 170 text: "" draw_text.color: #8888aa draw_text.text_style.font_size: 10 }
                                             s_reason := Label{ width: Fill text: "" draw_text.color: #666688 draw_text.text_style.font_size: 9 }
+                                            s_confirm := ButtonFlat{ width: Fit text: "确认" draw_text.color: #7d9de0 draw_text.text_style.font_size: 10 }
+                                            s_reject := ButtonFlat{ width: Fit text: "拒绝" draw_text.color: #b05050 draw_text.text_style.font_size: 10 }
                                         }
                                     }
                                 }
@@ -296,6 +298,8 @@ script_mod! {
                                             p_days := Label{ width: 80 text: "" draw_text.color: #8888aa draw_text.text_style.font_size: 10 }
                                             p_stop := Label{ width: 140 text: "" draw_text.color: #777799 draw_text.text_style.font_size: 9 }
                                             p_action := Label{ width: Fill text: "" draw_text.color: #d0a54a draw_text.text_style.font_size: 10 }
+                                            p_reduce := ButtonFlat{ width: Fit text: "减半" draw_text.color: #d0a54a draw_text.text_style.font_size: 10 }
+                                            p_close := ButtonFlat{ width: Fit text: "平仓" draw_text.color: #b05050 draw_text.text_style.font_size: 10 }
                                         }
                                     }
                                 }
@@ -887,8 +891,30 @@ pub struct App {
     tokio_rt: Option<tokio::runtime::Runtime>,
     #[rust]
     repo: Option<std::sync::Arc<hws_store::repo::Repo>>,
+    #[rust]
+    engine_tx: Option<tokio::sync::mpsc::UnboundedSender<hws_engine::EngineCommand>>,
     #[rust(Tab::Dashboard)]
     active_tab: Tab,
+}
+
+impl App {
+    fn send_engine(&self, command: hws_engine::EngineCommand) {
+        if let Some(tx) = &self.engine_tx {
+            let _ = tx.send(command);
+        }
+    }
+
+    /// 后台重载快照（交易指令成功后刷新 UI 数据）。
+    fn reload_snapshot(&self) {
+        let (Some(rt), Some(repo)) = (&self.tokio_rt, &self.repo) else { return };
+        let repo = repo.clone();
+        rt.spawn(async move {
+            if let Ok(snap) = state::load_snapshot(&repo).await {
+                *SNAPSHOT.write().unwrap() = snap;
+                Cx::post_action(DataAction::SnapshotReady);
+            }
+        });
+    }
 }
 
 impl App {
@@ -1097,6 +1123,36 @@ impl MatchEvent for App {
                         Cx::post_action(DataAction::AiConfigReady);
                     }
                 });
+                // 引擎常驻任务：交易指令 channel + 调度器
+                let source = std::sync::Arc::new(
+                    hws_engine::data::akshare::AkshareSubprocess,
+                );
+                let trading_ctx = std::sync::Arc::new(
+                    hws_engine::trading::TradingContext::new(repo.clone(), source),
+                );
+                let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+                {
+                    // tokio::spawn 需要 runtime 上下文
+                    let _guard = rt.enter();
+                    hws_engine::spawn_engine_loop(trading_ctx.clone(), rx, |event| {
+                    let (message, ok, reload) = match event {
+                        hws_engine::EngineEvent::Pong => ("pong".into(), true, false),
+                        hws_engine::EngineEvent::CommandOk { message } => (message, true, true),
+                        hws_engine::EngineEvent::CommandFailed { error } => (error, false, false),
+                        hws_engine::EngineEvent::DailyAnalysisDone { signal_count, buy_count } => (
+                            format!("盘前分析完成：{signal_count} 信号（买入 {buy_count}）"),
+                            true,
+                            true,
+                        ),
+                        hws_engine::EngineEvent::IntradayAlerts { count } => {
+                            (format!("盘中新增 {count} 条告警"), true, count > 0)
+                        }
+                    };
+                    Cx::post_action(DataAction::EngineNotice { message, ok, reload });
+                    });
+                    hws_engine::pipeline::spawn_scheduler(trading_ctx);
+                }
+                self.engine_tx = Some(tx);
                 self.repo = Some(repo);
             }
             Err(e) => {
@@ -1172,6 +1228,19 @@ impl MatchEvent for App {
                             &label,
                             if *ok { hex_to_vec4("#30a46c") } else { hex_to_vec4("#e5484d") },
                         );
+                        cx.redraw_all();
+                    }
+                    DataAction::EngineNotice { message, ok, reload } => {
+                        let label = self.ui.label(cx, ids!(status_label));
+                        label.set_text(cx, message);
+                        set_label_color(
+                            cx,
+                            &label,
+                            if *ok { hex_to_vec4("#30a46c") } else { hex_to_vec4("#e5484d") },
+                        );
+                        if *reload {
+                            self.reload_snapshot();
+                        }
                         cx.redraw_all();
                     }
                 }
@@ -1311,6 +1380,66 @@ impl MatchEvent for App {
                 if let Some((code, name)) = target {
                     self.load_kline_for(code, name);
                 }
+            }
+        }
+
+        // 信号页行内按钮：确认 / 拒绝
+        let signals_list = self.ui.widget(cx, ids!(signals_list));
+        let slist = signals_list.portal_list(cx, ids!(list));
+        for (item_id, item) in slist.items_with_actions(actions) {
+            let signal_info = {
+                let snap = SNAPSHOT.read().unwrap();
+                snap.signals
+                    .get(item_id)
+                    .map(|s| (s.id.clone(), s.suggested_position, s.action))
+            };
+            let Some((signal_id, suggested, action)) = signal_info else { continue };
+            if item.button(cx, ids!(s_confirm)).clicked(actions) {
+                let is_buy =
+                    matches!(action, hws_core::types::SignalAction::StrongBuy | hws_core::types::SignalAction::Buy);
+                let request = hws_core::types::TradeRequest {
+                    // buy 信号带数量与建议仓位；watch/none 仅标记已阅
+                    quantity: is_buy.then_some(1.0),
+                    weight: is_buy.then(|| suggested.max(0.05)),
+                    note: Some("UI 确认".into()),
+                    client_nonce: Some(format!("ui-confirm-{signal_id}")),
+                    ..Default::default()
+                };
+                self.send_engine(hws_engine::EngineCommand::ConfirmSignal { signal_id, request });
+            } else if item.button(cx, ids!(s_reject)).clicked(actions) {
+                self.send_engine(hws_engine::EngineCommand::RejectSignal {
+                    signal_id,
+                    note: "UI 拒绝".into(),
+                    ignore: false,
+                });
+            }
+        }
+
+        // 持仓页行内按钮：减半 / 平仓
+        let positions_list = self.ui.widget(cx, ids!(positions_list));
+        let plist = positions_list.portal_list(cx, ids!(list));
+        for (item_id, item) in plist.items_with_actions(actions) {
+            let position_info = {
+                let snap = SNAPSHOT.read().unwrap();
+                snap.positions.get(item_id).map(|p| (p.id.clone(), p.weight))
+            };
+            let Some((position_id, weight)) = position_info else { continue };
+            if item.button(cx, ids!(p_close)).clicked(actions) {
+                let request = hws_core::types::TradeRequest {
+                    close_all: Some(true),
+                    note: Some("UI 平仓".into()),
+                    client_nonce: Some(format!("ui-close-{position_id}")),
+                    ..Default::default()
+                };
+                self.send_engine(hws_engine::EngineCommand::ClosePosition { position_id, request });
+            } else if item.button(cx, ids!(p_reduce)).clicked(actions) {
+                let request = hws_core::types::TradeRequest {
+                    weight_delta: Some((weight / 2.0 * 10000.0).round() / 10000.0),
+                    note: Some("UI 减半仓".into()),
+                    client_nonce: Some(format!("ui-reduce-{position_id}")),
+                    ..Default::default()
+                };
+                self.send_engine(hws_engine::EngineCommand::ReducePosition { position_id, request });
             }
         }
     }

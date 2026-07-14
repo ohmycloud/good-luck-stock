@@ -10,6 +10,7 @@ pub mod fusion;
 pub mod indicators;
 pub mod market;
 pub mod scoring;
+pub mod trading;
 pub mod types;
 
 /// 应用版本（M0 占位，供 UI 标题栏显示）。

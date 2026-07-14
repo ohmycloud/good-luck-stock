@@ -117,6 +117,30 @@ pub struct WatchLogEntry {
 
 // ---------- 风控 ----------
 
+/// 交易请求（原 StockAnalysisTradeRequest，UI/引擎间指令载荷）。
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TradeRequest {
+    /// deprecated：仓位以 weight 表示，保留兼容
+    #[serde(default)]
+    pub quantity: Option<f64>,
+    /// 减仓：要卖出的仓位比例（0-1）
+    #[serde(default)]
+    pub weight_delta: Option<f64>,
+    /// 平仓：true 表示卖出整个持仓
+    #[serde(default)]
+    pub close_all: Option<bool>,
+    #[serde(default)]
+    pub weight: Option<f64>,
+    #[serde(default)]
+    pub price: Option<f64>,
+    #[serde(default)]
+    pub note: Option<String>,
+    /// v1.35.0 [A4-P0-2] 幂等令牌，60 秒窗口
+    #[serde(default)]
+    pub client_nonce: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RiskControlState {

@@ -83,6 +83,8 @@ pub enum DataAction {
     AiConfigReady,
     /// 模型连通性测试完成（provider_id, model_id, 结果描述, 是否成功）
     ModelTestDone(String, String, String, bool),
+    /// 引擎事件（交易指令回执等）；message + 是否成功 + 是否需重载快照
+    EngineNotice { message: String, ok: bool, reload: bool },
 }
 
 /// 设置页状态（AI 配置的 UI 工作副本）。

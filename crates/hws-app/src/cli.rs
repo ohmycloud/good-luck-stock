@@ -356,6 +356,127 @@ pub fn run_analyze(args: &[String]) -> anyhow::Result<()> {
     })
 }
 
+
+/// `hws daily [--llm-top=N] [--db=路径]`
+///
+/// M6 验收：完整盘前分析编排（真实数据源），产出信号落库。
+pub fn run_daily(args: &[String]) -> anyhow::Result<()> {
+    let db_path = db_path_from(
+        args.iter().find_map(|a| a.strip_prefix("--db=")).map(String::from).as_ref(),
+    );
+    let llm_top: usize = args
+        .iter()
+        .find_map(|a| a.strip_prefix("--llm-top="))
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    let rt = tokio::runtime::Runtime::new()?;
+    rt.block_on(async {
+        let repo = std::sync::Arc::new(open_repo(&db_path).await?);
+        let source = std::sync::Arc::new(hws_engine::data::akshare::AkshareSubprocess);
+        let ctx = hws_engine::trading::TradingContext::new(repo.clone(), source);
+        let options = hws_engine::pipeline::DailyRunOptions { llm_top, ..Default::default() };
+        let summary = hws_engine::pipeline::run_daily_analysis(&ctx, &options).await?;
+        println!(
+            "盘前分析完成: {} 股票池={} 候选={} 信号={}（买入 {}）LLM投票={}",
+            summary.trade_date,
+            summary.stock_pool_size,
+            summary.candidate_pool_size,
+            summary.signal_count,
+            summary.buy_count,
+            summary.llm_voted,
+        );
+        // TOP 10 打印
+        let signals = repo.signals_by_date(&summary.trade_date).await?;
+        for s in signals.iter().take(10) {
+            println!(
+                "  {:?}\t{} {}\t综合 {:.1}\t{}",
+                s.action,
+                s.code,
+                s.name,
+                s.final_score,
+                s.watch_reasons.first().map(String::as_str).unwrap_or("-"),
+            );
+        }
+        anyhow::Ok(())
+    })
+}
+
+/// `hws compare <TS版signals.json> [--db=路径]`
+///
+/// M6 终极对照：读取 TS 版当日 signals 文件，与库里 Rust 版同日信号逐项比对
+/// snapshot 指标/technical/quant/composite/action。
+pub fn run_compare(args: &[String]) -> anyhow::Result<()> {
+    let ts_file = args
+        .first()
+        .filter(|a| !a.starts_with("--"))
+        .ok_or_else(|| anyhow::anyhow!("用法: hws compare <TS版signals.json> [--db=路径]"))?;
+    let db_path = db_path_from(
+        args.iter().find_map(|a| a.strip_prefix("--db=")).map(String::from).as_ref(),
+    );
+    let raw = std::fs::read_to_string(ts_file)?;
+    let ts_signals: Vec<hws_core::types::Signal> = serde_json::from_str(&raw)?;
+    anyhow::ensure!(!ts_signals.is_empty(), "TS 信号文件为空");
+    let trade_date = ts_signals[0].trade_date.clone();
+
+    let rt = tokio::runtime::Runtime::new()?;
+    rt.block_on(async {
+        let repo = open_repo(&db_path).await?;
+        let rust_signals = repo.signals_by_date(&trade_date).await?;
+        anyhow::ensure!(
+            !rust_signals.is_empty(),
+            "库中无 {trade_date} 的 Rust 信号，先跑 hws daily"
+        );
+        let rust_map: std::collections::HashMap<&str, &hws_core::types::Signal> =
+            rust_signals.iter().map(|s| (s.code.as_str(), s)).collect();
+
+        println!("终极对照 {trade_date}: TS={} Rust={}", ts_signals.len(), rust_signals.len());
+        let mut matched = 0;
+        let mut snapshot_diff = 0;
+        let mut score_diff = 0;
+        for ts in &ts_signals {
+            let Some(rust) = rust_map.get(ts.code.as_str()) else { continue };
+            matched += 1;
+            // 快照关键指标（两边独立采集行情，容差放宽到 1%——盘前静态数据应一致）
+            let s1 = &ts.snapshot;
+            let s2 = &rust.snapshot;
+            let close_enough = |a: f64, b: f64| -> bool {
+                if a == 0.0 && b == 0.0 { return true }
+                ((a - b) / a.abs().max(1e-9)).abs() < 0.01
+            };
+            let snapshot_ok = close_enough(s1.return20d, s2.return20d)
+                && close_enough(s1.moving_average20, s2.moving_average20)
+                && s1.rsi14.zip(s2.rsi14).is_none_or(|(a, b)| close_enough(a, b));
+            if !snapshot_ok {
+                snapshot_diff += 1;
+                if snapshot_diff <= 5 {
+                    println!(
+                        "  [快照差异] {}: r20 {}vs{} ma20 {}vs{} rsi {:?}vs{:?}",
+                        ts.code, s1.return20d, s2.return20d,
+                        s1.moving_average20, s2.moving_average20, s1.rsi14, s2.rsi14,
+                    );
+                }
+            }
+            if (ts.technical.total - rust.technical.total).abs() > 1.0
+                || (ts.quant.total - rust.quant.total).abs() > 1.0
+            {
+                score_diff += 1;
+                if score_diff <= 5 {
+                    println!(
+                        "  [评分差异] {}: technical {}vs{} quant {}vs{}",
+                        ts.code, ts.technical.total, rust.technical.total,
+                        ts.quant.total, rust.quant.total,
+                    );
+                }
+            }
+        }
+        println!(
+            "结果: 交集 {matched} 只，快照差异 {snapshot_diff}，评分差异 {score_diff}\n\
+             （注意：两边行情抓取时刻不同会引入固有差异，盘前静态窗口对照最准）"
+        );
+        anyhow::Ok(())
+    })
+}
+
 const FETCH_USAGE: &str = "用法: hws fetch <probe|pool|quotes|kline|index|calendar> [参数…] [--db=路径]";
 
 fn db_path_from(arg: Option<&String>) -> PathBuf {
